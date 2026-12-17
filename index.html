@@ -1,0 +1,2086 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>명궁 말하기 과녁 · 10점 사격장</title>
+  <style>
+    :root {
+      --sky-top: #1D4ED8;
+      --sky-mid: #38BDF8;
+      --sky-bot: #BAE6FD;
+      --grass-top: #4ADE80;
+      --grass-bot: #15803D;
+      --surface: rgba(255, 255, 255, 0.96);
+      --ink: #0F172A;
+      --ink-muted: #475569;
+      --accent: #0F766E;
+      --mic: #E11D48;
+      --shadow: 0 12px 30px rgba(15, 23, 42, 0.25);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: linear-gradient(180deg, #0F172A 0%, #1E293B 100%);
+      color: var(--ink);
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 12px 14px calc(28px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .env-banner {
+      display: none;
+      background: #FEF3C7;
+      border: 1.5px solid #F59E0B;
+      color: #92400E;
+      border-radius: 14px;
+      padding: 10px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+    .env-banner.show { display: block; }
+
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      border-radius: 18px;
+      padding: 10px 13px;
+      color: #fff;
+      flex-wrap: wrap;
+    }
+    .hud-title {
+      font-family: "Jua", "Pretendard", sans-serif;
+      font-size: 19px;
+      margin: 0;
+    }
+    .hud-right {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .stat-pill {
+      background: rgba(255, 255, 255, 0.18);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .bgm-btn {
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .bgm-btn.on {
+      background: #fff;
+      color: #0F172A;
+    }
+
+    .stages {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      min-width: 0;
+      scrollbar-width: none;
+    }
+    .stages::-webkit-scrollbar { display: none; }
+    .stage-btn {
+      flex-shrink: 0;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.1);
+      color: #E2E8F0;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .stage-btn.active {
+      background: #FACC15;
+      color: #0F172A;
+      border-color: #FACC15;
+    }
+
+    /* 1st-Person Archery Range Stage */
+    .range {
+      position: relative;
+      height: 315px;
+      border-radius: 24px;
+      background: linear-gradient(180deg, #0284C7 0%, #38BDF8 52%, #BAE6FD 64%, #22C55E 65%, #15803D 100%);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    @media (min-width: 640px) {
+      .range { height: 350px; }
+    }
+    .range.hit-shake {
+      animation: hitShake 0.24s ease;
+    }
+    @keyframes hitShake {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-4px, 3px); }
+      50% { transform: translate(4px, -3px); }
+      75% { transform: translate(-2px, 2px); }
+    }
+
+    .range-bg-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Top Timer & Progress Bar */
+    .range-hud {
+      position: relative;
+      margin: 11px 12px 0;
+      z-index: 8;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(4px);
+      padding: 6px 11px;
+      border-radius: 999px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .timer-track {
+      position: relative;
+      flex: 1;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22C55E, #FACC15);
+      border-radius: 999px;
+      transition: width 0.1s linear;
+    }
+    .timer-fill.warn {
+      background: linear-gradient(90deg, #F97316, #EF4444);
+    }
+    .adapt-badge {
+      background: rgba(255, 255, 255, 0.18);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      color: #BAE6FD;
+      white-space: nowrap;
+    }
+
+    /* Flying Clay Plate Target */
+    .plate-wrap {
+      position: absolute;
+      left: 50%;
+      top: 40%;
+      transform: translate(-50%, -50%);
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: plateHover 2.8s ease-in-out infinite;
+    }
+    @keyframes plateHover {
+      0%, 100% { transform: translate(-50%, -50%) translateY(0px) rotate(-1deg); }
+      50% { transform: translate(-50%, -50%) translateY(-8px) rotate(1.5deg); }
+    }
+    .plate-wrap.entering {
+      animation: plateLaunch 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes plateLaunch {
+      0% { transform: translate(-50%, -50%) translate(-130px, 60px) scale(0.35) rotate(-25deg); opacity: 0; }
+      100% { transform: translate(-50%, -50%) translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+    }
+    .plate-wrap.miss-shake {
+      animation: plateMiss 0.32s ease;
+    }
+    @keyframes plateMiss {
+      0%, 100% { transform: translate(-50%, -50%) translateX(0); }
+      25% { transform: translate(-50%, -50%) translateX(-9px); }
+      75% { transform: translate(-50%, -50%) translateX(9px); }
+    }
+
+    .plate-disc {
+      position: relative;
+      min-width: 126px;
+      min-height: 126px;
+      max-width: 240px;
+      padding: 18px 22px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 35% 30%, #FFF7ED 0%, #FB923C 45%, #EA580C 85%, #9A3412 100%);
+      border: 4px solid #FED7AA;
+      box-shadow: 0 12px 26px rgba(15, 23, 42, 0.36), inset 0 0 0 6px rgba(255, 255, 255, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .plate-disc.shattered {
+      transform: scale(1.25);
+      opacity: 0;
+    }
+    .plate-text {
+      font-family: "Jua", "Pretendard", sans-serif;
+      font-size: 32px;
+      color: #FFFFFF;
+      text-shadow: 0 2px 6px rgba(124, 45, 18, 0.75);
+      line-height: 1.2;
+      word-break: keep-all;
+    }
+
+    /* Crosshair over plate */
+    .crosshair {
+      position: absolute;
+      left: 50%;
+      top: 125px;
+      width: 44px;
+      height: 44px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 6;
+      opacity: 0.72;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+    .crosshair.locked {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(0.88);
+    }
+
+    /* Shatter Shards */
+    .shards-layer {
+      position: absolute;
+      left: 50%;
+      top: 40%;
+      width: 10px;
+      height: 10px;
+      pointer-events: none;
+      z-index: 7;
+    }
+    .shard {
+      position: absolute;
+      width: 16px;
+      height: 12px;
+      background: linear-gradient(135deg, #FDBA74, #EA580C);
+      border: 1px solid #FFF7ED;
+      border-radius: 3px 8px 2px 6px;
+      opacity: 0;
+    }
+    .shard.fly {
+      animation: shardFly 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes shardFly {
+      0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+      100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.35); opacity: 0; }
+    }
+
+    /* Flying Arrow */
+    .flying-arrow {
+      position: absolute;
+      left: 50%;
+      bottom: 34px;
+      width: 14px;
+      height: 70px;
+      transform: translateX(-50%) scale(1);
+      pointer-events: none;
+      z-index: 7;
+      opacity: 0;
+    }
+    .flying-arrow.shoot {
+      animation: arrowFly 0.17s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+    @keyframes arrowFly {
+      0% { opacity: 1; bottom: 34px; transform: translateX(-50%) scale(1.05); }
+      100% { opacity: 1; bottom: 168px; transform: translateX(-50%) scale(0.28); }
+    }
+    .flying-arrow.miss {
+      animation: arrowMiss 0.22s ease-out forwards;
+    }
+    @keyframes arrowMiss {
+      0% { opacity: 1; bottom: 34px; transform: translateX(-50%) scale(1); }
+      100% { opacity: 0; bottom: 220px; transform: translateX(35px) rotate(14deg) scale(0.35); }
+    }
+
+    /* 1st-Person Bow at Bottom */
+    .bow-wrap {
+      position: absolute;
+      left: 50%;
+      bottom: -14px;
+      transform: translateX(-50%);
+      width: 196px;
+      height: 92px;
+      pointer-events: none;
+      z-index: 7;
+      transition: transform 0.15s ease;
+    }
+    .bow-wrap.aiming {
+      animation: bowBreath 1.8s ease-in-out infinite;
+    }
+    @keyframes bowBreath {
+      0%, 100% { transform: translateX(-50%) translateY(0px); }
+      50% { transform: translateX(-50%) translateY(3px); }
+    }
+    .bow-wrap.recoil {
+      transform: translateX(-50%) translateY(12px) scale(0.96);
+    }
+
+    .pop-score {
+      position: absolute;
+      left: 50%;
+      top: 24%;
+      transform: translateX(-50%);
+      font-family: "Jua", "Pretendard", sans-serif;
+      font-size: 26px;
+      color: #FEF08A;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 9;
+      white-space: nowrap;
+    }
+    .pop-score.show { animation: scoreRise 0.85s ease forwards; }
+    @keyframes scoreRise {
+      0% { opacity: 0; transform: translateX(-50%) translateY(10px) scale(0.8); }
+      25% { opacity: 1; transform: translateX(-50%) translateY(-4px) scale(1.12); }
+      100% { opacity: 0; transform: translateX(-50%) translateY(-34px) scale(1); }
+    }
+
+    .panel {
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .stage-desc { font-size: 14px; font-weight: 700; color: #0369A1; }
+    .tts-speed-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tts-mini-btn {
+      border: 1.5px solid #BDE0FE;
+      background: #EFF8FF;
+      color: #0369A1;
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .tts-mini-btn:active { transform: scale(0.97); }
+
+    .mic-status-box {
+      background: #F8FAFC;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 14px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .mic-status-box.listening {
+      background: #FFF1F2;
+      border-color: #FDA4AF;
+    }
+    .mic-status-box.success {
+      background: #ECFDF5;
+      border-color: #6EE7B7;
+    }
+    .mic-status-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+    .mic-status-box.listening .mic-status-head { color: #BE123C; }
+    .mic-heard {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      min-height: 22px;
+      word-break: keep-all;
+    }
+    .star-row {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.45);
+    }
+    .star-row.show { display: flex; }
+    .stars-visual {
+      display: inline-flex;
+      gap: 2px;
+      font-size: 20px;
+      line-height: 1;
+      letter-spacing: 1px;
+    }
+    .star-on { color: #F59E0B; text-shadow: 0 1px 2px rgba(245, 158, 11, 0.25); }
+    .star-off { color: #CBD5E1; }
+    .acc-badge {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #475569;
+      background: rgba(255, 255, 255, 0.78);
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+
+    .wave-dots {
+      display: inline-flex;
+      gap: 3px;
+      align-items: center;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .mic-status-box.listening .wave-dots { opacity: 1; }
+    .wave-dots span {
+      width: 4px;
+      height: 10px;
+      border-radius: 2px;
+      background: #E11D48;
+      animation: wavePulse 0.9s ease-in-out infinite;
+    }
+    .wave-dots span:nth-child(2) { animation-delay: 0.15s; height: 15px; }
+    .wave-dots span:nth-child(3) { animation-delay: 0.3s; height: 12px; }
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(0.5); }
+      50% { transform: scaleY(1.25); }
+    }
+
+    .tts-offer-box {
+      display: none;
+      background: #FFFBEB;
+      border: 2px solid #FBBF24;
+      border-radius: 15px;
+      padding: 13px;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .tts-offer-box.show { display: flex; }
+    .tts-offer-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #92400E;
+    }
+    .tts-offer-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .tts-offer-btn {
+      flex: 1;
+      border: 0;
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .tts-offer-yes { background: #D97706; color: #fff; }
+    .tts-offer-no { background: #FEF3C7; color: #92400E; }
+
+    .mic-main-btn {
+      width: 100%;
+      border: 0;
+      border-radius: 16px;
+      padding: 16px 14px;
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--mic);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(225, 29, 72, 0.28);
+      min-height: 56px;
+      white-space: nowrap;
+    }
+    .mic-main-btn.active {
+      background: #1E293B;
+      box-shadow: 0 6px 18px rgba(30, 41, 59, 0.25);
+    }
+    .mic-main-btn:disabled {
+      background: #94A3B8;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .action-btn {
+      border: 0;
+      border-radius: 15px;
+      padding: 13px 12px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 48px;
+      white-space: nowrap;
+    }
+    .action-btn:active { transform: scale(0.97); }
+    .btn-retry { background: #F4EAE6; color: #9B3B24; border: 1.5px solid #E8C5B8; }
+    .btn-skip { background: #F1F5F9; color: #334155; border: 1.5px solid #CBD5E1; }
+
+    .cheer-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 32, 56, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .cheer-overlay.show { display: flex; }
+    .cheer-card {
+      width: 100%;
+      max-width: 400px;
+      background: #FFFDF7;
+      border-radius: 26px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      border: 3px solid #FFE066;
+    }
+    .cheer-art {
+      width: 88px;
+      height: 88px;
+      margin: 0 auto 10px;
+      border-radius: 50%;
+      padding: 3px;
+      background: linear-gradient(135deg, #FACC15, #F59E0B, #FEF08A);
+      box-shadow: 0 6px 16px rgba(245, 158, 11, 0.32);
+      overflow: hidden;
+    }
+    .cheer-art img, .cheer-art svg {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      object-position: center 20%;
+      display: block;
+    }
+    .cheer-badge {
+      display: inline-block;
+      background: #FFF3BF;
+      color: #9C6500;
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 4px 11px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .cheer-name {
+      font-family: "Jua", "Pretendard", sans-serif;
+      font-size: 24px;
+      color: #0B3954;
+      margin: 0 0 8px;
+    }
+    .cheer-score-box {
+      background: #F0FDF4;
+      border: 1.5px solid #86EFAC;
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin: 0 0 12px;
+    }
+    .cheer-score-main {
+      font-family: "Jua", "Pretendard", sans-serif;
+      font-size: 21px;
+      color: #166534;
+    }
+    .cheer-score-sub {
+      font-size: 13px;
+      font-weight: 700;
+      color: #15803D;
+      margin-top: 2px;
+    }
+    .cheer-msg {
+      font-size: 15.5px;
+      line-height: 1.5;
+      color: #334E68;
+      margin: 0 0 18px;
+      word-break: keep-all;
+    }
+    .cheer-btn {
+      width: 100%;
+      border: 0;
+      border-radius: 15px;
+      padding: 15px;
+      background: #0F766E;
+      color: #fff;
+      font-family: inherit;
+      font-size: 16.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(15, 118, 110, 0.3);
+    }
+  
+    /* 10-Ring Archery Target */
+    .target-stage {
+      position: absolute;
+      left: 50%;
+      top: 50px;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 4;
+    }
+    .word-drop-overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      z-index: 5;
+      transition: transform 0.18s ease, opacity 0.15s ease;
+    }
+    .word-drop-overlay.burst {
+      transform: scale(1.35);
+      opacity: 0;
+    }
+    .word-banner {
+      background: radial-gradient(circle at 32% 30%, rgba(224, 242, 254, 0.92), rgba(56, 189, 248, 0.82) 60%, rgba(2, 132, 199, 0.88));
+      color: #0F172A;
+      border: 2px solid rgba(255, 255, 255, 0.92);
+      border-radius: 50% 50% 50% 50% / 58% 58% 44% 44%;
+      min-width: 56px;
+      min-height: 56px;
+      padding: 8px 14px;
+      display: grid;
+      place-items: center;
+      font-family: 'Jua', 'Pretendard', sans-serif;
+      font-size: 24px;
+      line-height: 1.15;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+      box-shadow: inset 0 3px 6px rgba(255, 255, 255, 0.75), 0 4px 12px rgba(2, 132, 199, 0.4);
+      max-width: 165px;
+      text-align: center;
+      word-break: keep-all;
+    }
+    .word-banner.medium { font-size: 18px; min-width: 72px; border-radius: 999px; }
+    .word-banner.long { font-size: 14px; min-width: 96px; border-radius: 999px; padding: 7px 12px; }
+    .target-wrap {
+      position: relative;
+      width: 150px;
+      height: 150px;
+      display: grid;
+      place-items: center;
+      filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.25));
+      transition: transform 0.16s ease;
+    }
+    .target-wrap.hit-pulse {
+      transform: scale(0.93);
+    }
+    .target-svg {
+      width: 150px;
+      height: 150px;
+      overflow: visible;
+    }
+    .target-arrow-pin {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      transform: translate(-50%, -50%) scale(0);
+      pointer-events: none;
+      opacity: 0;
+      transition: transform 0.18s cubic-bezier(0.2, 1.4, 0.4, 1), opacity 0.12s ease;
+      z-index: 9;
+    }
+    .target-arrow-pin.stuck {
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 1;
+    }
+
+  
+    /* Water droplets inside target */
+    .target-droplets {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 6;
+      transition: opacity 0.14s ease, transform 0.18s ease;
+    }
+    .target-droplets.burst {
+      opacity: 0;
+      transform: scale(1.25);
+    }
+    .water-drop {
+      position: absolute;
+      width: 24px;
+      height: 28px;
+      transform: translate(-50%, -50%);
+      animation: dropBob 2.2s ease-in-out infinite;
+      filter: drop-shadow(0 2px 4px rgba(14, 165, 233, 0.45));
+    }
+    .water-drop.center-drop {
+      width: 34px;
+      height: 40px;
+      animation-delay: 0s;
+    }
+    @keyframes dropBob {
+      0%, 100% { transform: translate(-50%, -50%) translateY(0px) scale(1); }
+      50% { transform: translate(-50%, -50%) translateY(-3px) scale(1.06); }
+    }
+    .water-splash-dot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 12px;
+      height: 12px;
+      border-radius: 50% 50% 50% 0;
+      background: radial-gradient(circle at 35% 35%, #E0F2FE, #38BDF8 65%, #0284C7);
+      box-shadow: 0 0 6px rgba(56, 189, 248, 0.7);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .water-splash-dot.fly {
+      animation: splashFly 0.55s cubic-bezier(0.16, 0.85, 0.3, 1) forwards;
+    }
+    @keyframes splashFly {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(1.1) rotate(var(--rot)); }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.35) rotate(var(--rot)); }
+    }
+
+  
+    .history-btn {
+      border: none;
+      background: rgba(255, 255, 255, 0.16);
+      color: #F8FAFC;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .history-list {
+      max-height: 260px;
+      overflow-y: auto;
+      text-align: left;
+      margin: 12px 0 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .history-item {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .history-item-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0F172A;
+    }
+    .history-item-sub {
+      font-size: 11.5px;
+      color: #64748B;
+      margin-top: 2px;
+    }
+    .history-item-score {
+      font-size: 15px;
+      font-weight: 900;
+      color: #0284C7;
+      white-space: nowrap;
+    }
+    .history-empty {
+      padding: 24px 12px;
+      color: #64748B;
+      font-size: 13.5px;
+      text-align: center;
+    }
+
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="env-banner" id="envBanner"></div>
+
+    <header class="hud">
+      <h1 class="hud-title">🏹 명궁 말하기 사격장</h1>
+      <div class="hud-right">
+        <button type="button" class="history-btn" id="historyBtn">📊 지난 기록</button>
+        <button type="button" class="bgm-btn" id="bgmBtn">🎵 배경음 켜기</button>
+        <span class="stat-pill" id="scorePill">점수 0</span>
+        <span class="stat-pill" id="bestPill">최고 0</span>
+      </div>
+    </header>
+
+    <div class="stages" id="stageTabs"></div>
+
+    <div class="range" id="rangeEl">
+      <svg class="range-bg-svg" viewBox="0 0 800 350" preserveAspectRatio="none">
+        <!-- Clouds -->
+        <ellipse cx="140" cy="64" rx="58" ry="20" fill="rgba(255,255,255,0.68)"/>
+        <ellipse cx="170" cy="58" rx="42" ry="18" fill="rgba(255,255,255,0.75)"/>
+        <ellipse cx="640" cy="78" rx="64" ry="22" fill="rgba(255,255,255,0.62)"/>
+        <ellipse cx="610" cy="72" rx="40" ry="16" fill="rgba(255,255,255,0.7)"/>
+        <!-- Distant Hills -->
+        <path d="M0,226 Q160,155 340,210 T680,188 L800,210 L800,226 Z" fill="#86EFAC" opacity="0.65"/>
+        <path d="M0,226 Q220,175 460,215 T800,195 L800,226 Z" fill="#4ADE80" opacity="0.75"/>
+        <!-- Perspective Range Lines -->
+        <line x1="400" y1="226" x2="120" y2="350" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+        <line x1="400" y1="226" x2="680" y2="350" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+        <!-- Wooden Target Stand Silhouette -->
+        <rect x="394" y="180" width="12" height="58" rx="3" fill="#78350F" opacity="0.45"/>
+      </svg>
+
+      <div class="range-hud">
+        <span id="stageNumLabel">1단계</span>
+        <div class="timer-track">
+          <div class="timer-fill" id="timerFill"></div>
+        </div>
+        <span id="timerLabel">⏱ 6.0초</span>
+        <span class="adapt-badge" id="adaptBadge">기본</span>
+        <span id="wordProgress">1/10</span>
+      </div>
+
+      <div class="target-stage" id="targetStage">
+        <div class="target-wrap" id="plateWrap">
+          <svg class="target-svg" id="plateDisc" viewBox="0 0 220 220">
+            <circle cx="110" cy="110" r="102" fill="#FFFFFF" stroke="#1E293B" stroke-width="2"/>
+            <circle cx="110" cy="110" r="90" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.4"/>
+            <circle cx="110" cy="110" r="80" fill="#111827" stroke="#374151" stroke-width="1.2"/>
+            <circle cx="110" cy="110" r="70" fill="#111827" stroke="#374151" stroke-width="1.2"/>
+            <circle cx="110" cy="110" r="60" fill="#0284C7" stroke="#0F172A" stroke-width="1.2"/>
+            <circle cx="110" cy="110" r="50" fill="#0284C7" stroke="#0F172A" stroke-width="1.2"/>
+            <circle cx="110" cy="110" r="40" fill="#DC2626" stroke="#0F172A" stroke-width="1.2"/>
+            <circle cx="110" cy="110" r="30" fill="#DC2626" stroke="#0F172A" stroke-width="1.2"/>
+            <circle cx="110" cy="110" r="20" fill="#FACC15" stroke="#0F172A" stroke-width="1.2"/>
+            <circle cx="110" cy="110" r="10" fill="#FACC15" stroke="#0F172A" stroke-width="1.2"/>
+            <circle cx="110" cy="110" r="4.5" fill="#FACC15" stroke="#0F172A" stroke-width="1"/>
+            <g font-family="Pretendard, sans-serif" font-size="7.5" font-weight="800" text-anchor="middle" dominant-baseline="central">
+              <text x="110" y="14" fill="#111827">1</text><text x="110" y="25" fill="#111827">2</text>
+              <text x="110" y="35" fill="#FFFFFF">3</text><text x="110" y="45" fill="#FFFFFF">4</text>
+              <text x="110" y="55" fill="#111827">5</text><text x="110" y="65" fill="#111827">6</text>
+              <text x="110" y="75" fill="#111827">7</text><text x="110" y="85" fill="#111827">8</text>
+              <text x="110" y="95" fill="#111827">9</text>
+              <text x="110" y="206" fill="#111827">1</text><text x="110" y="195" fill="#111827">2</text>
+              <text x="110" y="185" fill="#FFFFFF">3</text><text x="110" y="175" fill="#FFFFFF">4</text>
+              <text x="110" y="165" fill="#111827">5</text><text x="110" y="155" fill="#111827">6</text>
+              <text x="110" y="145" fill="#111827">7</text><text x="110" y="135" fill="#111827">8</text>
+              <text x="110" y="125" fill="#111827">9</text>
+            </g>
+          </svg>
+          <div class="word-drop-overlay" id="wordDropWrap">
+            <div class="word-banner" id="wordText">아</div>
+          </div>
+          <svg class="target-arrow-pin" id="targetArrowPin" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" fill="#EF4444" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="12" cy="12" r="3" fill="#FEF08A"/>
+          </svg>
+        </div>
+      </div>
+
+      <svg class="crosshair" id="crosshair" viewBox="0 0 60 60">
+        <circle cx="30" cy="30" r="22" fill="none" stroke="#FEF08A" stroke-width="2" stroke-dasharray="6 4"/>
+        <line x1="30" y1="2" x2="30" y2="16" stroke="#FEF08A" stroke-width="2.5"/>
+        <line x1="30" y1="44" x2="30" y2="58" stroke="#FEF08A" stroke-width="2.5"/>
+        <line x1="2" y1="30" x2="16" y2="30" stroke="#FEF08A" stroke-width="2.5"/>
+        <line x1="44" y1="30" x2="58" y2="30" stroke="#FEF08A" stroke-width="2.5"/>
+        <circle cx="30" cy="30" r="3" fill="#EF4444"/>
+      </svg>
+
+      <div class="shards-layer" id="shardsLayer"></div>
+
+      <svg class="flying-arrow" id="flyingArrow" viewBox="0 0 20 80">
+        <line x1="10" y1="10" x2="10" y2="75" stroke="#78350F" stroke-width="4" stroke-linecap="round"/>
+        <polygon points="10,0 3,16 17,16" fill="#E2E8F0" stroke="#475569" stroke-width="1.5"/>
+        <polygon points="10,64 2,78 10,73 18,78" fill="#EF4444"/>
+      </svg>
+
+      <!-- 1st-Person Bow at Bottom -->
+      <div class="bow-wrap" id="bowWrap">
+        <svg viewBox="0 0 240 120" fill="none">
+          <!-- Bow String -->
+          <path id="bowString" d="M22,68 L120,98 L218,68" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round"/>
+          <!-- Bow Limbs -->
+          <path d="M20,68 Q65,18 120,16 Q175,18 220,68" stroke="#B45309" stroke-width="10" stroke-linecap="round" fill="none"/>
+          <path d="M20,68 Q65,18 120,16 Q175,18 220,68" stroke="#F59E0B" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+          <!-- Center Grip -->
+          <rect x="108" y="8" width="24" height="18" rx="6" fill="#1E293B" stroke="#94A3B8" stroke-width="2"/>
+          <!-- Nocked Arrow -->
+          <g id="nockedArrow">
+            <line x1="120" y1="12" x2="120" y2="98" stroke="#78350F" stroke-width="4.5" stroke-linecap="round"/>
+            <polygon points="120,2 112,18 128,18" fill="#E2E8F0" stroke="#334155" stroke-width="1.5"/>
+            <polygon points="120,84 111,100 120,95 129,100" fill="#EF4444"/>
+          </g>
+        </svg>
+      </div>
+
+      <div class="pop-score" id="popScore">+10 명중!</div>
+    </div>
+
+    <section class="panel">
+      <div class="panel-top">
+        <span class="stage-desc" id="stageDesc">1단계 · 입을 크게 벌려 1음절씩 또렷하게</span>
+        <div class="tts-speed-row">
+          <button type="button" class="tts-mini-btn" data-tts-rate="1.0">🔊 정속</button>
+          <button type="button" class="tts-mini-btn" data-tts-rate="0.7">🐢 0.7배속</button>
+          <button type="button" class="tts-mini-btn" data-tts-rate="0.5">🐌 0.5배속</button>
+        </div>
+      </div>
+
+      <div class="mic-status-box" id="micStatusBox">
+        <div class="mic-status-head">
+          <span id="micStatusLabel">마이크를 켜고 접시 글자를 말하면 바로 화살이 날아가요!</span>
+          <span class="wave-dots"><span></span><span></span><span></span></span>
+        </div>
+        <div class="mic-heard" id="micHeardText">대기 중...</div>
+        <div class="star-row" id="starRow">
+          <span class="stars-visual" id="starsVisual"></span>
+          <span class="acc-badge" id="accBadge"></span>
+        </div>
+      </div>
+
+      <div class="tts-offer-box" id="ttsOfferBox">
+        <div class="tts-offer-title" id="ttsOfferTitle">발음이 잘 안 잡히네요. 발음을 들려드릴까요?</div>
+        <div class="tts-offer-actions">
+          <button type="button" class="tts-offer-btn tts-offer-yes" id="ttsOfferYes">🔊 0.7배속으로 들어볼래요</button>
+          <button type="button" class="tts-offer-btn tts-offer-no" id="ttsOfferNo">괜찮아요</button>
+        </div>
+      </div>
+
+      <button type="button" class="mic-main-btn" id="micBtn">🏹 마이크 켜고 사격 시작</button>
+
+      <div class="btn-row">
+        <button type="button" class="action-btn btn-hit" id="hitBtn" style="background:linear-gradient(135deg,#0284c7,#0ea5e9);color:#fff;box-shadow:0 4px 12px rgba(2,132,199,0.28);">🏹 명중! 발사</button>
+        <button type="button" class="action-btn btn-retry" id="retryBtn">🔄 다시</button>
+        <button type="button" class="action-btn" id="prevBtn" style="background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;">⬅️ 되돌아가기</button>
+        <button type="button" class="action-btn btn-skip" id="skipBtn">⏭️ 넘기기</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="cheer-overlay" id="cheerOverlay">
+    <div class="cheer-card">
+      <div class="cheer-art" id="cheerArt"></div>
+      <span class="cheer-badge" id="cheerBadge">1단계 완료!</span>
+      <h2 class="cheer-name" id="cheerName">명궁 토끼</h2>
+      <div class="cheer-score-box">
+        <div class="cheer-score-main" id="cheerScoreMain">총 250점 중 0점!</div>
+        <div class="cheer-score-sub" id="cheerScoreSub">10문제 중 0개 명중</div>
+      </div>
+      <p class="cheer-msg" id="cheerMsg"></p>
+      <button type="button" class="cheer-btn" id="cheerNextBtn">다음 단계로 이동!</button>
+    </div>
+  </div>
+
+
+  <div class="cheer-overlay" id="historyOverlay">
+    <div class="cheer-card">
+      <span class="cheer-badge">📊 지난 플레이 기록</span>
+      <h2 class="cheer-name" style="margin-top:4px;">내 연습 기록</h2>
+      <div class="history-list" id="historyList"></div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="cheer-btn" id="historyClearBtn" style="background:#F1F5F9;color:#475569;box-shadow:none;flex:1;">기록 비우기</button>
+        <button type="button" class="cheer-btn" id="historyCloseBtn" style="flex:2;">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const MEDAL_SVGS = {
+        gold: `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="58" fill="#FEF9C3"/><path d="M40 8 L54 44 L40 44 L28 16 Z" fill="#EF4444"/><path d="M80 8 L66 44 L80 44 L92 16 Z" fill="#2563EB"/><circle cx="60" cy="68" r="34" fill="#FACC15" stroke="#CA8A04" stroke-width="3.5"/><circle cx="60" cy="68" r="26" fill="#FDE047" stroke="#EAB308" stroke-width="1.5"/><text x="60" y="75" text-anchor="middle" fill="#92400E" font-size="26" font-weight="900" font-family="Pretendard,sans-serif">🥇</text></svg>`,
+        silver: `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="58" fill="#F1F5F9"/><path d="M40 8 L54 44 L40 44 L28 16 Z" fill="#EF4444"/><path d="M80 8 L66 44 L80 44 L92 16 Z" fill="#2563EB"/><circle cx="60" cy="68" r="34" fill="#CBD5E1" stroke="#64748B" stroke-width="3.5"/><circle cx="60" cy="68" r="26" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.5"/><text x="60" y="75" text-anchor="middle" fill="#334155" font-size="26" font-weight="900" font-family="Pretendard,sans-serif">🥈</text></svg>`,
+        bronze: `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="58" fill="#FFEDD5"/><path d="M40 8 L54 44 L40 44 L28 16 Z" fill="#EF4444"/><path d="M80 8 L66 44 L80 44 L92 16 Z" fill="#2563EB"/><circle cx="60" cy="68" r="34" fill="#D97706" stroke="#92400E" stroke-width="3.5"/><circle cx="60" cy="68" r="26" fill="#F59E0B" stroke="#B45309" stroke-width="1.5"/><text x="60" y="75" text-anchor="middle" fill="#78350F" font-size="26" font-weight="900" font-family="Pretendard,sans-serif">🥉</text></svg>`
+      };
+
+      const STAGES = [
+        { id: 1, label: "1단계 · 1음절", desc: "1단계 · 입을 크게 벌려 1음절씩 또렷하게", points: 10, baseSec: 6, words: ["아", "오", "우", "이", "바", "마", "파", "가", "나", "다"] },
+        { id: 2, label: "2단계 · 2음절", desc: "2단계 · 2음절 낱말을 천천히 이어 말하기", points: 15, baseSec: 8, words: ["바다", "나비", "엄마", "아빠", "우유", "모자", "포도", "고래", "구름", "사과"] },
+        { id: 3, label: "3단계 · 3음절", desc: "3단계 · 3음절 낱말의 끝소리까지 명확하게", points: 20, baseSec: 9, words: ["바나나", "코끼리", "토마토", "자동차", "강아지", "고구마", "도서관", "비행기", "무지개", "우체국"] },
+        { id: 4, label: "4단계 · 4음절+", desc: "4단계 · 긴 낱말과 된소리 힘주어 발음하기", points: 25, baseSec: 10, words: ["대한민국", "김치찌개", "아이스크림", "할아버지", "엘리베이터", "떡볶이집", "버스정류장", "지하철역", "어린이날", "수박화채"] },
+        { id: 5, label: "5단계 · 2어절", desc: "5단계 · 두 어절을 끊기지 않게 자연스럽게", points: 30, baseSec: 12, words: ["물 주세요", "밥 먹어요", "문 닫아요", "손 씻어요", "집에 가요", "약 먹어요", "불 켜세요", "잘 자요", "크게 말해요", "천천히 가요"] },
+        { id: 6, label: "6단계 · 짧은 문장", desc: "6단계 · 3~4어절 짧은 문장 호흡 맞춰 말하기", points: 40, baseSec: 14, words: ["오늘 날씨가 좋아요", "아침 식사 하셨어요", "목이 말라서 물 마셔요", "천천히 또박또박 말해요", "기분이 정말 상쾌해요", "바닷가에서 고래를 봤어요"] },
+        { id: 7, label: "7단계 · 긴 문장", desc: "7단계 · 실생활 긴 문장을 끝까지 또렷하게", points: 50, baseSec: 16, words: ["오늘 아침에 일찍 일어나서 산책을 했어요", "점심 먹고 나서 약 챙겨 먹는 걸 잊지 마세요", "가족들과 함께 맛있는 저녁을 먹으러 갈 거예요", "숨을 깊이 들이마시고 한 글자씩 천천히 말해요"] }
+      ];
+
+      let stageIdx = 0;
+      let wordIdx = 0;
+      let score = Number(localStorage.getItem("archery_mic_score") || 0);
+      let best = Number(localStorage.getItem("archery_mic_best") || 0);
+      let stageScore = 0;
+      let stageHits = 0;
+      let busy = false;
+      let failCount = 0;
+
+      // Adaptive Time Limit State
+      let adaptiveOffset = 0; // -3 to +6 sec
+      let fastStreak = 0;
+      let slowStreak = 0;
+      let currentLimitSec = 6;
+      let remainingSec = 6;
+      let lastTickMs = Date.now();
+      let timerInterval = null;
+
+      let audioCtx = null;
+      let bgmOn = false;
+      let bgmTimer = null;
+      let bgmStep = 0;
+      const BGM_NOTES = [261.63, 329.63, 392.00, 493.88, 440.00, 392.00, 329.63, 293.66];
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+      let isListening = false;
+      let wantListening = false;
+
+      const envBanner = document.getElementById("envBanner");
+      const stageTabs = document.getElementById("stageTabs");
+      const bgmBtn = document.getElementById("bgmBtn");
+      const scorePill = document.getElementById("scorePill");
+      const bestPill = document.getElementById("bestPill");
+      const rangeEl = document.getElementById("rangeEl");
+      const stageDesc = document.getElementById("stageDesc");
+      const stageNumLabel = document.getElementById("stageNumLabel");
+      const timerFill = document.getElementById("timerFill");
+      const timerLabel = document.getElementById("timerLabel");
+      const adaptBadge = document.getElementById("adaptBadge");
+      const wordProgress = document.getElementById("wordProgress");
+      const plateWrap = document.getElementById("plateWrap");
+      const plateDisc = document.getElementById("plateDisc");
+      const wordText = document.getElementById("wordText");
+      const crosshair = document.getElementById("crosshair");
+      const shardsLayer = document.getElementById("shardsLayer");
+      const flyingArrow = document.getElementById("flyingArrow");
+      const bowWrap = document.getElementById("bowWrap");
+      const nockedArrow = document.getElementById("nockedArrow");
+      const popScore = document.getElementById("popScore");
+      const ttsSpeedBtns = document.querySelectorAll("[data-tts-rate]");
+      const micStatusBox = document.getElementById("micStatusBox");
+      const micStatusLabel = document.getElementById("micStatusLabel");
+      const micHeardText = document.getElementById("micHeardText");
+      const starRow = document.getElementById("starRow");
+      const starsVisual = document.getElementById("starsVisual");
+      const accBadge = document.getElementById("accBadge");
+      const ttsOfferBox = document.getElementById("ttsOfferBox");
+      const ttsOfferTitle = document.getElementById("ttsOfferTitle");
+      const ttsOfferYes = document.getElementById("ttsOfferYes");
+      const ttsOfferNo = document.getElementById("ttsOfferNo");
+      const micBtn = document.getElementById("micBtn");
+      const retryBtn = document.getElementById("retryBtn");
+      const skipBtn = document.getElementById("skipBtn");
+      const cheerOverlay = document.getElementById("cheerOverlay");
+      const cheerArt = document.getElementById("cheerArt");
+      const cheerBadge = document.getElementById("cheerBadge");
+      const cheerName = document.getElementById("cheerName");
+      const cheerScoreMain = document.getElementById("cheerScoreMain");
+      const cheerScoreSub = document.getElementById("cheerScoreSub");
+      const cheerMsg = document.getElementById("cheerMsg");
+      const cheerNextBtn = document.getElementById("cheerNextBtn");
+
+      if (location.protocol === "file:" || location.protocol === "content:") {
+        envBanner.innerHTML = "⚠️ 폰/PC에 저장된 파일(<code>" + location.protocol + "</code>)로 직접 열면 보안상 마이크가 차단돼요. <strong>tiiny.host</strong> 등에 올려 <strong>https://</strong> 주소로 열어 주세요.";
+        envBanner.classList.add("show");
+      } else if (!SpeechRecognition) {
+        envBanner.innerHTML = "ℹ️ 이 환경에서는 마이크 음성 인식이 제한돼요. 상단 발음 듣기(1.0x·0.7x·0.5x)로 연습하고 <strong>🏹 명중! 발사</strong> 버튼으로 진행해 보세요.";
+        envBanner.classList.add("show");
+        micBtn.style.display = "none";
+      }
+
+      function getCtx() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      }
+
+      function playBgmNote() {
+        const ctx = getCtx();
+        if (!ctx || !bgmOn) return;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(BGM_NOTES[bgmStep % BGM_NOTES.length], now);
+          bgmStep += 1;
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.04, now + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.9);
+        } catch (_) {}
+      }
+
+      bgmBtn.addEventListener("click", () => {
+        bgmOn = !bgmOn;
+        if (bgmOn) {
+          getCtx();
+          bgmBtn.textContent = "🎵 배경음 끄기";
+          bgmBtn.classList.add("on");
+          playBgmNote();
+          bgmTimer = setInterval(playBgmNote, 750);
+        } else {
+          bgmBtn.textContent = "🎵 배경음 켜기";
+          bgmBtn.classList.remove("on");
+          if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+        }
+      });
+
+      function playBowShoot() {
+        const ctx = getCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          // Bowstring twang
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(95, now + 0.12);
+          gain.gain.setValueAtTime(0.32, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+
+          // Whoosh noise
+          const bufSize = ctx.sampleRate * 0.14;
+          const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+          const noise = ctx.createBufferSource();
+          noise.buffer = buf;
+          const filter = ctx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.setValueAtTime(1600, now);
+          const nGain = ctx.createGain();
+          nGain.gain.setValueAtTime(0.24, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          noise.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(ctx.destination);
+          noise.start(now);
+        } catch (_) {}
+      }
+
+      function playPlateBreak() {
+        const ctx = getCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          // Ceramic shatter burst
+          const bufSize = ctx.sampleRate * 0.28;
+          const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 1.8);
+          }
+          const noise = ctx.createBufferSource();
+          noise.buffer = buf;
+          const hp = ctx.createBiquadFilter();
+          hp.type = "highpass";
+          hp.frequency.setValueAtTime(1900, now);
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.45, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          noise.connect(hp);
+          hp.connect(gain);
+          gain.connect(ctx.destination);
+          noise.start(now);
+
+          // Crisp high ping chimes
+          [1320, 1760, 2240].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, now + idx * 0.025);
+            g.gain.setValueAtTime(0.16, now + idx * 0.025);
+            g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.025 + 0.16);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(now + idx * 0.025);
+            osc.stop(now + idx * 0.025 + 0.17);
+          });
+        } catch (_) {}
+      }
+
+      function playMissSound() {
+        const ctx = getCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(200, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.16);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        } catch (_) {}
+      }
+
+      function playFanfare() {
+        const ctx = getCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(freq, now + i * 0.11);
+            gain.gain.setValueAtTime(0.18, now + i * 0.11);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.38);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.11);
+            osc.stop(now + i * 0.11 + 0.4);
+          });
+        } catch (_) {}
+      }
+
+      function speakWord(text, rate = 1.0, onEnd) {
+        if (!("speechSynthesis" in window) || !text) {
+          if (onEnd) onEnd();
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = "ko-KR";
+          utter.rate = rate;
+          utter.pitch = 1.06;
+          if (onEnd) {
+            utter.onend = onEnd;
+            utter.onerror = onEnd;
+          }
+          window.speechSynthesis.speak(utter);
+        } catch (_) {
+          if (onEnd) onEnd();
+        }
+      }
+
+      function normalizeKo(str) {
+        return (str || "").replace(/[\s.,!?~'"…·]/g, "").trim();
+      }
+
+      const CHO = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+      const JUNG = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
+      const JONG = ["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+
+      function decomposeHangul(str) {
+        const out = [];
+        for (const ch of str) {
+          const code = ch.charCodeAt(0);
+          if (code >= 0xAC00 && code <= 0xD7A3) {
+            const idx = code - 0xAC00;
+            out.push(CHO[Math.floor(idx / (21 * 28))], JUNG[Math.floor((idx % (21 * 28)) / 28)]);
+            const f = idx % 28;
+            if (JONG[f]) out.push(JONG[f]);
+          } else {
+            out.push(ch);
+          }
+        }
+        return out;
+      }
+
+      function levenshtein(a, b) {
+        const m = a.length, n = b.length;
+        const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+        for (let i = 0; i <= m; i++) dp[i][0] = i;
+        for (let j = 0; j <= n; j++) dp[0][j] = j;
+        for (let i = 1; i <= m; i++) {
+          for (let j = 1; j <= n; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+          }
+        }
+        return dp[m][n];
+      }
+
+      function evaluatePronunciation(heard, target) {
+        const h = normalizeKo(heard);
+        const t = normalizeKo(target);
+        if (!h || !t) return { accuracy: 0, stars: 0, passed: false };
+
+        let accuracy = 0;
+        if (h === t) {
+          accuracy = 100;
+        } else if (h.includes(t)) {
+          accuracy = Math.max(90, Math.round((t.length / h.length) * 100));
+        } else {
+          const jamoH = decomposeHangul(h);
+          const jamoT = decomposeHangul(t);
+          const dist = levenshtein(jamoH, jamoT);
+          const maxLen = Math.max(jamoH.length, jamoT.length, 1);
+          accuracy = Math.max(0, Math.round((1 - dist / maxLen) * 100));
+
+          const singleMap = {
+            "아": ["아", "아아", "하", "어"],
+            "오": ["오", "오오", "어", "우"],
+            "우": ["우", "우우", "오"],
+            "이": ["이", "이이", "히", "2"],
+            "바": ["바", "파", "봐"],
+            "마": ["마", "바", "뭐"],
+            "파": ["파", "하", "바"],
+            "가": ["가", "카"],
+            "나": ["나", "다"],
+            "다": ["다", "나", "따"]
+          };
+          if (t.length === 1 && singleMap[t] && singleMap[t].some(v => h.includes(v))) {
+            accuracy = Math.max(accuracy, 85);
+          }
+        }
+
+        let stars = 0;
+        if (accuracy >= 90) stars = 5;
+        else if (accuracy >= 75) stars = 4;
+        else if (accuracy >= 60) stars = 3;
+        else if (accuracy >= 40) stars = 2;
+        else if (accuracy > 0) stars = 1;
+
+        return { accuracy, stars, passed: stars >= 3 };
+      }
+
+      function renderStars(stars, accuracy, customLabel) {
+        if (stars === null || stars === undefined) {
+          starRow.classList.remove("show");
+          return;
+        }
+        let html = "";
+        for (let i = 1; i <= 5; i++) {
+          html += `<span class="${i <= stars ? "star-on" : "star-off"}">★</span>`;
+        }
+        starsVisual.innerHTML = html;
+        accBadge.textContent = customLabel || `정확도 ${accuracy}% · ★ ${stars}/5`;
+        starRow.classList.add("show");
+      }
+
+      function updateMicUI(mode, label, heardText, starInfo) {
+        micStatusBox.classList.remove("listening", "success");
+        bowWrap.classList.remove("aiming");
+        crosshair.classList.remove("locked");
+
+        if (mode === "listening") {
+          micStatusBox.classList.add("listening");
+          micBtn.classList.add("active");
+          micBtn.textContent = "⏹️ 사격 일시정지";
+          bowWrap.classList.add("aiming");
+          crosshair.classList.add("locked");
+        } else {
+          if (mode === "success") micStatusBox.classList.add("success");
+          micBtn.classList.remove("active");
+          micBtn.textContent = "🏹 마이크 켜고 사격 시작";
+        }
+        if (label !== undefined) micStatusLabel.textContent = label;
+        if (heardText !== undefined) micHeardText.textContent = heardText;
+        if (starInfo !== undefined) {
+          renderStars(starInfo ? starInfo.stars : null, starInfo ? starInfo.accuracy : 0, starInfo ? starInfo.label : "");
+        }
+      }
+
+      const targetDroplets = document.getElementById("targetDroplets");
+
+      function spawnWaterSplash() {
+        shardsLayer.innerHTML = "";
+        for (let i = 0; i < 16; i++) {
+          const el = document.createElement("div");
+          el.className = "water-splash-dot";
+          const angle = (Math.PI * 2 * i) / 16 + (Math.random() * 0.35 - 0.17);
+          const dist = 48 + Math.random() * 72;
+          el.style.setProperty("--dx", Math.round(Math.cos(angle) * dist) + "px");
+          el.style.setProperty("--dy", Math.round(Math.sin(angle) * dist) + "px");
+          el.style.setProperty("--rot", Math.round(angle * 180 / Math.PI + 45) + "deg");
+          shardsLayer.appendChild(el);
+          void el.offsetWidth;
+          el.classList.add("fly");
+        }
+      }
+
+      function spawnShards() {
+        shardsLayer.innerHTML = "";
+        for (let i = 0; i < 10; i++) {
+          const el = document.createElement("div");
+          el.className = "shard";
+          const angle = (Math.PI * 2 * i) / 10 + (Math.random() * 0.4 - 0.2);
+          const dist = 55 + Math.random() * 65;
+          el.style.setProperty("--dx", Math.round(Math.cos(angle) * dist) + "px");
+          el.style.setProperty("--dy", Math.round(Math.sin(angle) * dist + 15) + "px");
+          el.style.setProperty("--rot", Math.round(Math.random() * 320 - 160) + "deg");
+          shardsLayer.appendChild(el);
+          void el.offsetWidth;
+          el.classList.add("fly");
+        }
+      }
+
+      function updateAdaptBadge() {
+        if (adaptiveOffset < 0) {
+          adaptBadge.textContent = `고수 ${adaptiveOffset}초`;
+        } else if (adaptiveOffset > 0) {
+          adaptBadge.textContent = `여유 +${adaptiveOffset}초`;
+        } else {
+          adaptBadge.textContent = "기본";
+        }
+      }
+
+      function startTimer() {
+        const st = STAGES[stageIdx];
+        currentLimitSec = Math.max(4, st.baseSec + adaptiveOffset);
+        remainingSec = currentLimitSec;
+        lastTickMs = Date.now();
+        updateAdaptBadge();
+        renderTimerBar();
+
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          if (busy || !wantListening) {
+            lastTickMs = Date.now();
+            return;
+          }
+          const now = Date.now();
+          remainingSec -= (now - lastTickMs) / 1000;
+          lastTickMs = now;
+          if (remainingSec <= 0) {
+            remainingSec = 0;
+            renderTimerBar();
+            onTimeExpired();
+          } else {
+            renderTimerBar();
+          }
+        }, 80);
+      }
+
+      function renderTimerBar() {
+        const pct = Math.max(0, Math.min(100, (remainingSec / Math.max(currentLimitSec, 1)) * 100));
+        timerFill.style.width = pct + "%";
+        timerFill.classList.toggle("warn", pct < 35);
+        timerLabel.textContent = `⏱ ${remainingSec.toFixed(1)}초`;
+      }
+
+      function onTimeExpired() {
+        if (busy) return;
+        slowStreak += 1;
+        fastStreak = 0;
+        if (slowStreak >= 2) {
+          adaptiveOffset = Math.min(6, adaptiveOffset + 2);
+          slowStreak = 0;
+        }
+        registerFailure("", null, "시간 초과! 시간을 조금 더 드릴게요");
+        startTimer();
+      }
+
+      function registerFailure(heard, evalResult, customMsg) {
+        failCount += 1;
+        slowStreak += 1;
+        fastStreak = 0;
+        if (slowStreak >= 2) {
+          adaptiveOffset = Math.min(6, adaptiveOffset + 2);
+          slowStreak = 0;
+        }
+        updateAdaptBadge();
+
+        playBowShoot();
+        nockedArrow.style.opacity = "0";
+        flyingArrow.classList.remove("shoot", "miss");
+        void flyingArrow.offsetWidth;
+        flyingArrow.classList.add("miss");
+        bowWrap.classList.add("recoil");
+
+        setTimeout(() => {
+          playMissSound();
+          nockedArrow.style.opacity = "1";
+          bowWrap.classList.remove("recoil");
+          plateWrap.classList.remove("miss-shake");
+          void plateWrap.offsetWidth;
+          plateWrap.classList.add("miss-shake");
+        }, 170);
+
+        const heardInfo = heard ? `들은 말: "${heard}" · ` : "";
+        const starInfo = evalResult ? { stars: evalResult.stars, accuracy: evalResult.accuracy } : { stars: 0, accuracy: 0 };
+        updateMicUI(
+          wantListening ? "listening" : "idle",
+          customMsg || `${heardInfo}아쉽게 빗나갔어요! (${failCount}회)`,
+          heard || "소리가 잘 안 들렸어요",
+          starInfo
+        );
+
+        if (failCount >= 2) {
+          const curWord = STAGES[stageIdx].words[wordIdx];
+          ttsOfferTitle.textContent = `"${curWord}" 발음이 잘 안 잡히네요. 발음을 들려드릴까요?`;
+          ttsOfferBox.classList.add("show");
+        }
+      }
+
+      const targetArrowPin = document.getElementById("targetArrowPin");
+
+      function accuracyToTargetScore(acc) {
+        if (acc >= 95) return 10;
+        if (acc >= 88) return 9;
+        if (acc >= 78) return 8;
+        if (acc >= 68) return 7;
+        if (acc >= 58) return 6;
+        if (acc >= 48) return 5;
+        if (acc >= 38) return 4;
+        if (acc >= 28) return 3;
+        if (acc >= 18) return 2;
+        if (acc >= 10) return 1;
+        return 0;
+      }
+
+      function placeArrowPin(pt) {
+        if (!targetArrowPin) return;
+        const radii = { 10: 2, 9: 15, 8: 25, 7: 35, 6: 45, 5: 55, 4: 65, 3: 75, 2: 85, 1: 95, 0: 112 };
+        const r = radii[pt] !== undefined ? radii[pt] : 112;
+        const angle = (Math.random() * Math.PI * 2);
+        const cx = 110 + r * Math.cos(angle);
+        const cy = 110 + r * Math.sin(angle);
+        targetArrowPin.style.left = (cx / 220 * 100).toFixed(1) + "%";
+        targetArrowPin.style.top = (cy / 220 * 100).toFixed(1) + "%";
+        targetArrowPin.classList.add("stuck");
+      }
+
+      function shootAndHit(evalResult) {
+        if (busy) return;
+        busy = true;
+        ttsOfferBox.classList.remove("show");
+
+        const targetPts = evalResult.targetScore !== undefined
+          ? evalResult.targetScore
+          : accuracyToTargetScore(evalResult.accuracy || 0);
+
+        const elapsed = currentLimitSec - remainingSec;
+        if (targetPts >= 7 && elapsed <= currentLimitSec * 0.55) {
+          fastStreak += 1;
+          slowStreak = 0;
+          if (fastStreak >= 2) {
+            adaptiveOffset = Math.max(-3, adaptiveOffset - 1);
+            fastStreak = 0;
+          }
+        } else {
+          fastStreak = 0;
+        }
+        updateAdaptBadge();
+
+        playBowShoot();
+        nockedArrow.style.opacity = "0";
+        bowWrap.classList.add("recoil");
+        flyingArrow.classList.remove("shoot", "miss");
+        void flyingArrow.offsetWidth;
+        flyingArrow.classList.add(targetPts > 0 ? "shoot" : "miss");
+
+        const st = STAGES[stageIdx];
+        const totalGain = targetPts;
+
+        setTimeout(() => {
+          if (targetPts > 0) {
+            playPlateBreak();
+            plateWrap.classList.add("hit-pulse");
+            const wd = document.getElementById("wordDropWrap");
+            if (wd) wd.classList.add("burst");
+            spawnWaterSplash();
+          } else {
+            playMissSound();
+          }
+          placeArrowPin(targetPts);
+          rangeEl.classList.remove("hit-shake");
+          void rangeEl.offsetWidth;
+          rangeEl.classList.add("hit-shake");
+
+          popScore.textContent = targetPts === 10
+            ? `🎯 10점! 엑스텐!`
+            : targetPts > 0
+              ? `🎯 ${targetPts}점!`
+              : `💨 0점 (빗나감)`;
+          popScore.classList.remove("show");
+          void popScore.offsetWidth;
+          popScore.classList.add("show");
+
+          score += totalGain;
+          stageScore += totalGain;
+          if (targetPts > 0) stageHits += 1;
+          if (score > best) {
+            best = score;
+            localStorage.setItem("archery_mic_best", String(best));
+          }
+          localStorage.setItem("archery_mic_score", String(score));
+          scorePill.textContent = "점수 " + score;
+          bestPill.textContent = "최고 " + best;
+        }, 160);
+
+        setTimeout(() => {
+          nockedArrow.style.opacity = "1";
+          bowWrap.classList.remove("recoil");
+          flyingArrow.classList.remove("shoot", "miss");
+          plateWrap.classList.remove("hit-pulse");
+          const wd = document.getElementById("wordDropWrap");
+          if (wd) wd.classList.remove("burst");
+          if (targetArrowPin) targetArrowPin.classList.remove("stuck");
+
+          if (wordIdx + 1 >= st.words.length) {
+            showCheerModal(st);
+          } else {
+            wordIdx += 1;
+            render(true);
+            busy = false;
+            if (wantListening) {
+              startListening();
+            } else {
+              updateMicUI("idle", "마이크를 켜고 단어를 말하면 0~10점 과녁에 꽂혀요!", "대기 중...", null);
+            }
+          }
+        }, 950);
+      }
+
+      function startListening() {
+        if (!SpeechRecognition || busy) return;
+        if (recognition) {
+          try { recognition.abort(); } catch (_) {}
+        }
+        getCtx();
+        wantListening = true;
+        lastTickMs = Date.now();
+        recognition = new SpeechRecognition();
+        recognition.lang = "ko-KR";
+        recognition.interimResults = true;
+        recognition.continuous = false;
+        recognition.maxAlternatives = 3;
+
+        recognition.onstart = () => {
+          isListening = true;
+          updateMicUI("listening", "조준 중! 말하면 즉시 화살이 날아가요!", "말씀하세요...");
+        };
+
+        recognition.onresult = (event) => {
+          if (busy) return;
+          let interim = "";
+          let bestEval = { accuracy: 0, stars: 0, passed: false };
+          let bestTranscript = "";
+
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const res = event.results[i];
+            const target = STAGES[stageIdx].words[wordIdx];
+
+            for (let k = 0; k < res.length; k++) {
+              const cand = res[k].transcript;
+              const ev = evaluatePronunciation(cand, target);
+              if (ev.accuracy >= bestEval.accuracy) {
+                bestEval = ev;
+                bestTranscript = cand;
+              }
+            }
+            if (!res.isFinal) interim += res[0].transcript;
+          }
+
+          const pts = accuracyToTargetScore(bestEval.accuracy);
+          const last = event.results[event.results.length - 1];
+
+          if ((last && last.isFinal) || pts >= 7) {
+            bestEval.targetScore = pts;
+            updateMicUI(
+              pts > 0 ? "success" : "idle",
+              pts > 0 ? `과녁 ${pts}점! (${bestEval.accuracy}%)` : `0점 (빗나감 · ${bestEval.accuracy}%)`,
+              `"${bestTranscript.trim()}"`,
+              bestEval
+            );
+            try { recognition.stop(); } catch (_) {}
+            shootAndHit(bestEval);
+            return;
+          }
+
+          if (interim) {
+            micHeardText.textContent = `"${interim.trim()}"`;
+            const interimEval = evaluatePronunciation(interim, STAGES[stageIdx].words[wordIdx]);
+            renderStars(interimEval.stars, interimEval.accuracy, `예상 ${accuracyToTargetScore(interimEval.accuracy)}점 (${interimEval.accuracy}%)`);
+          }
+        };
+
+        recognition.onerror = (event) => {
+          isListening = false;
+          if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+            wantListening = false;
+            updateMicUI("idle", "마이크 권한이 차단되었어요", "https:// 주소에서 크롬 마이크를 허용해 주세요.");
+            return;
+          }
+          if (event.error === "no-speech" && wantListening && !busy) {
+            registerFailure("", null);
+          }
+        };
+
+        recognition.onend = () => {
+          isListening = false;
+          if (wantListening && !busy) {
+            setTimeout(() => {
+              if (wantListening && !busy) startListening();
+            }, 180);
+          } else if (!busy) {
+            updateMicUI("idle", "마이크를 켜고 접시 글자를 말하면 바로 화살이 날아가요!");
+          }
+        };
+
+        try {
+          recognition.start();
+        } catch (_) {}
+      }
+
+      function stopListening() {
+        wantListening = false;
+        isListening = false;
+        if (recognition) {
+          try { recognition.stop(); } catch (_) {}
+        }
+        updateMicUI("idle", "마이크를 켜고 접시 글자를 말하면 바로 화살이 날아가요!");
+      }
+
+      micBtn.addEventListener("click", () => {
+        if (wantListening) {
+          stopListening();
+        } else {
+          startListening();
+        }
+      });
+
+      ttsSpeedBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const rate = Number(btn.dataset.ttsRate || 1.0);
+          const curWord = STAGES[stageIdx].words[wordIdx];
+          const wasListening = wantListening;
+          if (wasListening && recognition) {
+            try { recognition.abort(); } catch (_) {}
+          }
+          speakWord(curWord, rate, () => {
+            if (wasListening && !busy) startListening();
+          });
+        });
+      });
+
+      ttsOfferYes.addEventListener("click", () => {
+        ttsOfferBox.classList.remove("show");
+        const curWord = STAGES[stageIdx].words[wordIdx];
+        const wasListening = wantListening;
+        if (wasListening && recognition) {
+          try { recognition.abort(); } catch (_) {}
+        }
+        updateMicUI(wasListening ? "listening" : "idle", "잘 들어보고 따라 말해 보세요!", `"${curWord}" 0.7배속 재생 중...`);
+        speakWord(curWord, 0.7, () => {
+          if (wasListening && !busy) {
+            startListening();
+          } else {
+            updateMicUI("idle", "이제 마이크를 켜고 따라 말해 보세요!", "대기 중...");
+          }
+        });
+      });
+
+      ttsOfferNo.addEventListener("click", () => {
+        ttsOfferBox.classList.remove("show");
+      });
+
+      const prevBtn = document.getElementById("prevBtn");
+      const historyBtn = document.getElementById("historyBtn");
+      const historyOverlay = document.getElementById("historyOverlay");
+      const historyList = document.getElementById("historyList");
+      const historyCloseBtn = document.getElementById("historyCloseBtn");
+      const historyClearBtn = document.getElementById("historyClearBtn");
+
+      function loadHistory() {
+        try {
+          return JSON.parse(localStorage.getItem("archery_mic_history") || "[]");
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function loadMedals() {
+        try {
+          const m = JSON.parse(localStorage.getItem("archery_mic_medals") || "{}");
+          return { gold: m.gold || 0, silver: m.silver || 0, bronze: m.bronze || 0 };
+        } catch (_) {
+          return { gold: 0, silver: 0, bronze: 0 };
+        }
+      }
+
+      function addMedal(tier) {
+        const m = loadMedals();
+        m[tier] = (m[tier] || 0) + 1;
+        localStorage.setItem("archery_mic_medals", JSON.stringify(m));
+        return m;
+      }
+
+      function saveHistoryEntry(st, stageScoreVal, maxScoreVal, hitsVal, medalLabel) {
+        const list = loadHistory();
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        list.unshift({
+          date: dateStr,
+          stage: st.id,
+          label: st.label,
+          score: stageScoreVal,
+          maxScore: maxScoreVal,
+          hits: hitsVal,
+          total: st.words.length,
+          medal: medalLabel
+        });
+        localStorage.setItem("archery_mic_history", JSON.stringify(list.slice(0, 50)));
+      }
+
+      function renderHistoryModal() {
+        const list = loadHistory();
+        const m = loadMedals();
+        const summaryHtml = `<div class="history-item" style="background:#FFFBEB;border-color:#FDE68A;"><div class="history-item-title">누적 메달</div><div class="history-item-score" style="color:#B45309;">🥇 ${m.gold} · 🥈 ${m.silver} · 🥉 ${m.bronze}</div></div>`;
+        if (!list.length) {
+          historyList.innerHTML = summaryHtml + '<div class="history-empty">아직 완료한 단계 기록이 없어요.<br>단계를 끝까지 마쳐 보세요!</div>';
+          return;
+        }
+        historyList.innerHTML = summaryHtml + list.map((item) => `
+          <div class="history-item">
+            <div>
+              <div class="history-item-title">${item.label} · ${item.medal || item.athlete || ""}</div>
+              <div class="history-item-sub">${item.date} · ${item.hits}/${item.total}명중</div>
+            </div>
+            <div class="history-item-score">${item.score} / ${item.maxScore}점</div>
+          </div>
+        `).join("");
+      }
+
+      historyBtn.addEventListener("click", () => {
+        renderHistoryModal();
+        historyOverlay.classList.add("show");
+      });
+      historyCloseBtn.addEventListener("click", () => {
+        historyOverlay.classList.remove("show");
+      });
+      historyClearBtn.addEventListener("click", () => {
+        localStorage.removeItem("archery_mic_history");
+        localStorage.removeItem("archery_mic_medals");
+        renderHistoryModal();
+      });
+
+      prevBtn.addEventListener("click", () => {
+        if (busy) return;
+        ttsOfferBox.classList.remove("show");
+        if (wordIdx > 0) {
+          wordIdx -= 1;
+          render(true);
+        } else if (stageIdx > 0) {
+          stageIdx -= 1;
+          wordIdx = STAGES[stageIdx].words.length - 1;
+          stageScore = 0;
+          stageHits = 0;
+          render(true);
+        }
+      });
+
+      function showCheerModal(st) {
+        stopListening();
+        playFanfare();
+        const maxStageScore = st.words.length * 10;
+        const pct = maxStageScore > 0 ? (stageScore / maxStageScore) * 100 : 0;
+        let tier = "bronze";
+        let medalLabel = "🥉 동메달";
+        let cheerText = "끝까지 포기하지 않고 활시위를 당긴 것만으로도 값진 메달이에요! 조급해하지 말고 편한 호흡으로 천천히 이어가 봐요!";
+        if (pct >= 80) {
+          tier = "gold";
+          medalLabel = "🥇 금메달";
+          cheerText = "눈부신 명궁 실력이에요! 오늘의 멋진 집중력처럼 몸도 마음도 금빛으로 빠르게 회복될 거예요!";
+        } else if (pct >= 60) {
+          tier = "silver";
+          medalLabel = "🥈 은메달";
+          cheerText = "흔들림 없이 멋지게 완주하셨어요! 한 걸음씩 꾸준히 나아가는 모습이 정말 대단해요. 다음엔 금빛 과녁을 노려봐요!";
+        }
+
+        const medals = addMedal(tier);
+        saveHistoryEntry(st, stageScore, maxStageScore, stageHits, medalLabel);
+
+        cheerArt.innerHTML = MEDAL_SVGS[tier];
+        cheerBadge.textContent = `${st.id}단계 완료 · 누적 🥇${medals.gold} 🥈${medals.silver} 🥉${medals.bronze}`;
+        cheerName.textContent = `${medalLabel} 획득!`;
+        cheerScoreMain.textContent = `총 ${maxStageScore}점 중 ${stageScore}점! (${Math.round(pct)}%)`;
+        cheerScoreSub.textContent = `${st.words.length}문제 중 ${stageHits}개 명중 · 80%↑ 금 / 60%↑ 은`;
+        cheerMsg.textContent = cheerText;
+        cheerNextBtn.textContent = stageIdx < STAGES.length - 1 ? "다음 단계로 이동!" : "처음부터 다시 도전!";
+        cheerOverlay.classList.add("show");
+      }
+
+      cheerNextBtn.addEventListener("click", () => {
+        cheerOverlay.classList.remove("show");
+        wordIdx = 0;
+        stageScore = 0;
+        stageHits = 0;
+        if (stageIdx < STAGES.length - 1) {
+          stageIdx += 1;
+        } else {
+          stageIdx = 0;
+        }
+        render(true);
+        busy = false;
+      });
+
+      function render(animatePlate) {
+        failCount = 0;
+        ttsOfferBox.classList.remove("show");
+        renderStars(null);
+
+        const st = STAGES[stageIdx];
+        stageTabs.innerHTML = STAGES.map((s, idx) =>
+          `<button type="button" class="stage-btn ${idx === stageIdx ? "active" : ""}" data-stage="${idx}">${s.label}</button>`
+        ).join("");
+
+        scorePill.textContent = "점수 " + score;
+        bestPill.textContent = "최고 " + best;
+        stageDesc.textContent = st.desc;
+        stageNumLabel.textContent = st.id + "단계";
+        wordProgress.textContent = `${wordIdx + 1}/${st.words.length}`;
+
+        const curWord = st.words[wordIdx];
+        wordText.textContent = curWord;
+        if (curWord.length >= 16) {
+          plateDisc.style.minWidth = "210px";
+          plateDisc.style.minHeight = "128px";
+          wordText.style.fontSize = "16.5px";
+        } else if (curWord.length >= 9) {
+          plateDisc.style.minWidth = "175px";
+          plateDisc.style.minHeight = "124px";
+          wordText.style.fontSize = "20px";
+        } else if (curWord.length >= 5) {
+          plateDisc.style.minWidth = "145px";
+          plateDisc.style.minHeight = "124px";
+          wordText.style.fontSize = "24px";
+        } else {
+          plateDisc.style.minWidth = "126px";
+          plateDisc.style.minHeight = "126px";
+          wordText.style.fontSize = "32px";
+        }
+
+        if (animatePlate) {
+          plateWrap.classList.remove("entering");
+          void plateWrap.offsetWidth;
+          plateWrap.classList.add("entering");
+        }
+        startTimer();
+      }
+
+      stageTabs.addEventListener("click", (e) => {
+        if (busy) return;
+        const btn = e.target.closest("[data-stage]");
+        if (!btn) return;
+        stageIdx = Number(btn.dataset.stage);
+        wordIdx = 0;
+        stageScore = 0;
+        stageHits = 0;
+        adaptiveOffset = 0;
+        render(true);
+      });
+
+      const hitBtn = document.getElementById("hitBtn");
+      hitBtn.addEventListener("click", () => {
+        if (busy) return;
+        getCtx();
+        const curWord = STAGES[stageIdx].words[wordIdx];
+        speakWord(curWord, 0.9);
+        const evalRes = { stars: 5, accuracy: 100, passed: true };
+        updateMicUI("success", "명중! 직접 확인 통과 · ★ 5/5", `"${curWord}"`, evalRes);
+        shootAndHit(evalRes);
+      });
+
+      retryBtn.addEventListener("click", () => {
+        if (busy) return;
+        registerFailure("", null, "다시 조준했어요! 크게 말해 보세요");
+      });
+
+      skipBtn.addEventListener("click", () => {
+        if (busy) return;
+        busy = true;
+        ttsOfferBox.classList.remove("show");
+        const st = STAGES[stageIdx];
+        const wasListening = wantListening;
+        if (wasListening && recognition) {
+          try { recognition.abort(); } catch (_) {}
+        }
+
+        if (wordIdx + 1 >= st.words.length) {
+          showCheerModal(st);
+          busy = false;
+        } else {
+          wordIdx += 1;
+          render(true);
+          busy = false;
+          if (wasListening) {
+            startListening();
+          } else {
+            updateMicUI("idle", "다음 접시로 넘어갔어요! 말하면 바로 발사됩니다", "대기 중...", null);
+          }
+        }
+      });
+
+      render(false);
+    })();
+  </script>
+</body>
+</html>
