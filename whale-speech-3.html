@@ -1,0 +1,1755 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>고래 말하기 연습 (마이크·TTS 버전)</title>
+  <style>
+    :root {
+      --sea-top: #2B8AC6;
+      --sea-mid: #5DB7EB;
+      --sea-bot: #A3DCFC;
+      --surface: rgba(255, 255, 255, 0.96);
+      --ink: #102A43;
+      --ink-muted: #486581;
+      --accent: #0B7A75;
+      --mic: #E11D48;
+      --shadow: 0 10px 28px rgba(18, 86, 136, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: linear-gradient(180deg, var(--sea-top) 0%, var(--sea-mid) 55%, var(--sea-bot) 100%);
+      color: var(--ink);
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .env-banner {
+      display: none;
+      background: #FEF3C7;
+      border: 1.5px solid #F59E0B;
+      color: #92400E;
+      border-radius: 14px;
+      padding: 10px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+    .env-banner.show { display: block; }
+
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.34);
+      border-radius: 18px;
+      padding: 10px 13px;
+      color: #fff;
+      flex-wrap: wrap;
+    }
+    .hud-title {
+      font-family: "Jua", "Pretendard", sans-serif;
+      font-size: 20px;
+      margin: 0;
+    }
+    .hud-right {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .stat-pill {
+      background: rgba(255, 255, 255, 0.22);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .bgm-btn {
+      border: 1.5px solid rgba(255, 255, 255, 0.5);
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .bgm-btn.on {
+      background: #fff;
+      color: var(--sea-top);
+    }
+
+    .stages {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      min-width: 0;
+      scrollbar-width: none;
+    }
+    .stages::-webkit-scrollbar { display: none; }
+    .stage-btn {
+      flex-shrink: 0;
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .stage-btn.active {
+      background: #fff;
+      color: var(--sea-top);
+      border-color: #fff;
+    }
+
+    .ocean {
+      position: relative;
+      height: 300px;
+      border-radius: 24px;
+      background: linear-gradient(180deg, #9DD7FA 0%, #B5E3FD 58%, #82CAF3 100%);
+      border: 2px solid rgba(255, 255, 255, 0.65);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    @media (min-width: 640px) {
+      .ocean { height: 340px; }
+    }
+
+    .sunbeams {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .fish-school {
+      position: absolute;
+      top: 16%;
+      left: 14%;
+      width: 72%;
+      max-width: 440px;
+      opacity: 0.45;
+      pointer-events: none;
+      z-index: 1;
+      animation: schoolDrift 18s ease-in-out infinite alternate;
+    }
+    @keyframes schoolDrift {
+      0% { transform: translateX(-10px) translateY(0); }
+      100% { transform: translateX(16px) translateY(-6px); }
+    }
+
+    .journey-bar {
+      position: relative;
+      margin: 12px 14px 0;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(16, 68, 108, 0.45);
+      padding: 6px 10px;
+      border-radius: 999px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .journey-track {
+      position: relative;
+      flex: 1;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+    }
+    .journey-fill {
+      height: 100%;
+      width: 10%;
+      background: #90F1EF;
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+    .journey-whale {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 15px;
+      transition: left 0.4s ease;
+    }
+
+    .scroll-layer {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 200%;
+      display: flex;
+      pointer-events: none;
+    }
+    .scroll-far {
+      bottom: 18px;
+      height: 110px;
+      opacity: 0.65;
+      animation: scrollLeft 28s linear infinite;
+      z-index: 1;
+    }
+    .scroll-near {
+      bottom: 0;
+      height: 145px;
+      animation: scrollLeft 16s linear infinite;
+      z-index: 2;
+    }
+    @keyframes scrollLeft {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    .creature {
+      position: absolute;
+      pointer-events: none;
+      z-index: 2;
+      animation: swimAcross linear infinite;
+    }
+    @keyframes swimAcross {
+      0% { transform: translateX(840px) translateY(0); }
+      50% { transform: translateX(320px) translateY(-10px); }
+      100% { transform: translateX(-140px) translateY(4px); }
+    }
+    .c-fish-yellow { top: 58%; animation-duration: 15s; }
+    .c-fish-orange { top: 44%; animation-duration: 13s; animation-delay: -5s; }
+
+    .spout-anim {
+      transform-origin: 145px 46px;
+      animation: spoutPulse 2.4s ease-in-out infinite;
+    }
+    @keyframes spoutPulse {
+      0%, 100% { transform: translateY(0) scale(1); opacity: 0.92; }
+      50% { transform: translateY(-4px) scale(1.06); opacity: 1; }
+    }
+
+    .bg-bubble {
+      position: absolute;
+      bottom: 24px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      animation: floatUp linear infinite;
+      pointer-events: none;
+    }
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(1); opacity: 0.75; }
+      100% { transform: translateY(-340px) scale(1.15); opacity: 0; }
+    }
+
+    .whale-wrap {
+      position: absolute;
+      left: 3%;
+      top: 56%;
+      transform: translateY(-50%);
+      width: 200px;
+      height: 152px;
+      transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1), width 0.3s ease, height 0.3s ease;
+      z-index: 4;
+    }
+    .whale-wrap.compact {
+      left: 1%;
+      width: 142px;
+      height: 108px;
+    }
+    @media (min-width: 600px) {
+      .whale-wrap { width: 245px; height: 185px; }
+      .whale-wrap.compact { left: 2%; width: 185px; height: 140px; }
+    }
+    .whale-bob {
+      width: 100%;
+      height: 100%;
+      animation: bob 2.2s ease-in-out infinite;
+    }
+    @keyframes bob {
+      0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+      50% { transform: translateY(-9px) rotate(2deg); }
+    }
+    .whale-wrap.lunging { left: calc(92% - 245px); }
+    @media (min-width: 600px) {
+      .whale-wrap.lunging { left: calc(92% - 295px); }
+    }
+    .whale-wrap.happy .whale-bob { animation: happyJump 0.45s ease; }
+    @keyframes happyJump {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.1) translateY(-10px); }
+      100% { transform: scale(1); }
+    }
+
+    .word-bubble {
+      position: absolute;
+      right: 7%;
+      top: 56%;
+      transform: translateY(-50%);
+      width: 104px;
+      height: 104px;
+      padding: 12px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 30% 25%, #ffffff 0%, #e0f7ff 75%, #bdeaff 100%);
+      border: 3px solid #ffffff;
+      box-shadow: 0 10px 24px rgba(0, 40, 80, 0.26), inset 0 -4px 10px rgba(80, 170, 220, 0.28);
+      text-align: center;
+      z-index: 5;
+      transition: transform 0.28s ease, opacity 0.25s ease;
+    }
+    .word-bubble::before {
+      content: "";
+      position: absolute;
+      top: 12px;
+      left: 18px;
+      width: 16px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.92);
+      transform: rotate(-28deg);
+    }
+    .word-bubble-text {
+      font-family: "Jua", "Pretendard", sans-serif;
+      font-size: 30px;
+      color: #0B3954;
+      line-height: 1.15;
+      word-break: keep-all;
+    }
+    @media (min-width: 600px) {
+      .word-bubble { width: 118px; height: 118px; }
+      .word-bubble-text { font-size: 34px; }
+    }
+    .word-bubble.entering { animation: bubbleEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes bubbleEnter {
+      0% { transform: translateY(-50%) translateX(90px) scale(0.75); opacity: 0; }
+      100% { transform: translateY(-50%) translateX(0) scale(1); opacity: 1; }
+    }
+    .word-bubble.popped { transform: translateY(-50%) translateX(-26px) scale(0.25); opacity: 0; }
+    .word-bubble.wide { right: 4%; }
+    .word-bubble.shake { animation: shake 0.36s ease; }
+    @keyframes shake {
+      0%, 100% { transform: translateY(-50%) translateX(0); }
+      25% { transform: translateY(-50%) translateX(-7px); }
+      75% { transform: translateY(-50%) translateX(7px); }
+    }
+
+    .live-speech-pill {
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 7px;
+      max-width: 88%;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: 800;
+      z-index: 9;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.32);
+      backdrop-filter: blur(4px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .live-speech-pill.show { display: inline-flex; }
+    .live-speech-pill.success { background: rgba(15, 118, 110, 0.9); }
+    .live-speech-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #FB7185;
+      flex-shrink: 0;
+    }
+    .live-speech-pill.listening .live-speech-dot {
+      animation: livePulse 1s ease-in-out infinite;
+    }
+    .live-speech-pill.success .live-speech-dot {
+      background: #6EE7B7;
+      animation: none;
+    }
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .pop-score {
+      position: absolute;
+      right: 16%;
+      top: 34%;
+      font-family: "Jua", "Pretendard", sans-serif;
+      font-size: 26px;
+      color: #FFE066;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.35);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 6;
+    }
+    .pop-score.show { animation: scoreRise 0.75s ease forwards; }
+    @keyframes scoreRise {
+      0% { opacity: 0; transform: translateY(8px) scale(0.8); }
+      30% { opacity: 1; transform: translateY(-6px) scale(1.1); }
+      100% { opacity: 0; transform: translateY(-34px) scale(1); }
+    }
+
+    .panel {
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 15px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .panel-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .stage-desc { font-size: 14px; font-weight: 700; color: var(--sea-top); }
+    .tts-speed-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tts-mini-btn {
+      border: 1.5px solid #BDE0FE;
+      background: #EFF8FF;
+      color: #0369A1;
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .tts-mini-btn:active { transform: scale(0.97); }
+
+    .mic-status-box {
+      background: #F8FAFC;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 14px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .mic-status-box.listening {
+      background: #FFF1F2;
+      border-color: #FDA4AF;
+    }
+    .mic-status-box.success {
+      background: #ECFDF5;
+      border-color: #6EE7B7;
+    }
+    .mic-status-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+    .mic-status-box.listening .mic-status-head { color: #BE123C; }
+    .mic-heard {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      min-height: 22px;
+      word-break: keep-all;
+    }
+    .star-row {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.45);
+    }
+    .star-row.show { display: flex; }
+    .stars-visual {
+      display: inline-flex;
+      gap: 2px;
+      font-size: 20px;
+      line-height: 1;
+      letter-spacing: 1px;
+    }
+    .star-on { color: #F59E0B; text-shadow: 0 1px 2px rgba(245, 158, 11, 0.25); }
+    .star-off { color: #CBD5E1; }
+    .acc-badge {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #475569;
+      background: rgba(255, 255, 255, 0.78);
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    .wave-dots {
+      display: inline-flex;
+      gap: 3px;
+      align-items: center;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .mic-status-box.listening .wave-dots { opacity: 1; }
+    .wave-dots span {
+      width: 4px;
+      height: 10px;
+      border-radius: 2px;
+      background: #E11D48;
+      animation: wavePulse 0.9s ease-in-out infinite;
+    }
+    .wave-dots span:nth-child(2) { animation-delay: 0.15s; height: 15px; }
+    .wave-dots span:nth-child(3) { animation-delay: 0.3s; height: 12px; }
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(0.5); }
+      50% { transform: scaleY(1.25); }
+    }
+
+    .tts-offer-box {
+      display: none;
+      background: #FFFBEB;
+      border: 2px solid #FBBF24;
+      border-radius: 15px;
+      padding: 13px;
+      flex-direction: column;
+      gap: 9px;
+      animation: popIn 0.25s ease;
+    }
+    .tts-offer-box.show { display: flex; }
+    .tts-offer-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #92400E;
+    }
+    .tts-offer-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .tts-offer-btn {
+      flex: 1;
+      border: 0;
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .tts-offer-yes {
+      background: #D97706;
+      color: #fff;
+    }
+    .tts-offer-no {
+      background: #FEF3C7;
+      color: #92400E;
+    }
+
+    .mic-main-btn {
+      width: 100%;
+      border: 0;
+      border-radius: 16px;
+      padding: 16px 14px;
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--mic);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(225, 29, 72, 0.28);
+      min-height: 58px;
+    }
+    .mic-main-btn.active {
+      background: #1E293B;
+      box-shadow: 0 6px 18px rgba(30, 41, 59, 0.25);
+    }
+    .mic-main-btn:disabled {
+      background: #94A3B8;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .btn-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .action-btn {
+      border: 0;
+      border-radius: 15px;
+      padding: 13px 6px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 50px;
+      white-space: nowrap;
+    }
+    .action-btn:active { transform: scale(0.97); }
+    .btn-retry { background: #F4EAE6; color: #9B3B24; border: 1.5px solid #E8C5B8; }
+    .btn-prev { background: #F1F5F9; color: #334155; border: 1.5px solid #CBD5E1; }
+    .btn-skip { background: #FEF3C7; color: #92400E; border: 1.5px solid #FDE68A; }
+
+    .cheer-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 32, 56, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .cheer-overlay.show { display: flex; }
+    .cheer-card {
+      width: 100%;
+      max-width: 400px;
+      background: #FFFDF7;
+      border-radius: 26px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      border: 3px solid #FFE066;
+      animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.82); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .cheer-art { width: 120px; height: 120px; margin: 0 auto 10px; }
+    .cheer-badge {
+      display: inline-block;
+      background: #FFF3BF;
+      color: #9C6500;
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 4px 11px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .cheer-name {
+      font-family: "Jua", "Pretendard", sans-serif;
+      font-size: 24px;
+      color: #0B3954;
+      margin: 0 0 8px;
+    }
+    .cheer-msg {
+      font-size: 15.5px;
+      line-height: 1.5;
+      color: #334E68;
+      margin: 0 0 18px;
+      word-break: keep-all;
+    }
+    .cheer-btn {
+      width: 100%;
+      border: 0;
+      border-radius: 15px;
+      padding: 15px;
+      background: #0B7A75;
+      color: #fff;
+      font-family: inherit;
+      font-size: 16.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(11, 122, 117, 0.3);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="env-banner" id="envBanner"></div>
+
+    <header class="hud">
+      <h1 class="hud-title">🐳 고래 바다 여행</h1>
+      <div class="hud-right">
+        <button type="button" class="bgm-btn" id="bgmBtn">🎵 배경음 켜기</button>
+        <span class="stat-pill" id="scorePill">점수 0</span>
+        <span class="stat-pill" id="bestPill">최고 0</span>
+      </div>
+    </header>
+
+    <div class="stages" id="stageTabs"></div>
+
+    <div class="ocean">
+      <svg class="sunbeams" viewBox="0 0 800 340" preserveAspectRatio="none">
+        <polygon points="340,0 385,0 130,340 20,340" fill="rgba(255,255,255,0.16)"/>
+        <polygon points="395,0 440,0 350,340 245,340" fill="rgba(255,255,255,0.20)"/>
+        <polygon points="455,0 500,0 595,340 480,340" fill="rgba(255,255,255,0.15)"/>
+        <polygon points="515,0 555,0 790,340 690,340" fill="rgba(255,255,255,0.13)"/>
+      </svg>
+
+      <svg class="fish-school" viewBox="0 0 420 90" fill="#7ABBE6">
+        <g transform="translate(20,18) scale(0.85)"><path d="M0,7 C7,1 17,1 24,7 C17,13 7,13 0,7 Z"/><polygon points="23,7 30,2 30,12"/></g>
+        <g transform="translate(55,32) scale(0.9)"><path d="M0,7 C7,1 17,1 24,7 C17,13 7,13 0,7 Z"/><polygon points="23,7 30,2 30,12"/></g>
+        <g transform="translate(95,22) scale(1)"><path d="M0,7 C7,1 17,1 24,7 C17,13 7,13 0,7 Z"/><polygon points="23,7 30,2 30,12"/></g>
+        <g transform="translate(135,38) scale(0.95)"><path d="M0,7 C7,1 17,1 24,7 C17,13 7,13 0,7 Z"/><polygon points="23,7 30,2 30,12"/></g>
+        <g transform="translate(172,16) scale(0.8)"><path d="M0,7 C7,1 17,1 24,7 C17,13 7,13 0,7 Z"/><polygon points="23,7 30,2 30,12"/></g>
+        <g transform="translate(208,30) scale(1.05)"><path d="M0,7 C7,1 17,1 24,7 C17,13 7,13 0,7 Z"/><polygon points="23,7 30,2 30,12"/></g>
+        <g transform="translate(252,18) scale(0.95)"><path d="M0,7 C7,1 17,1 24,7 C17,13 7,13 0,7 Z"/><polygon points="23,7 30,2 30,12"/></g>
+        <g transform="translate(290,34) scale(0.9)"><path d="M0,7 C7,1 17,1 24,7 C17,13 7,13 0,7 Z"/><polygon points="23,7 30,2 30,12"/></g>
+        <g transform="translate(330,22) scale(0.85)"><path d="M0,7 C7,1 17,1 24,7 C17,13 7,13 0,7 Z"/><polygon points="23,7 30,2 30,12"/></g>
+        <g transform="translate(115,55) scale(0.85)"><path d="M0,7 C7,1 17,1 24,7 C17,13 7,13 0,7 Z"/><polygon points="23,7 30,2 30,12"/></g>
+        <g transform="translate(160,50) scale(0.95)"><path d="M0,7 C7,1 17,1 24,7 C17,13 7,13 0,7 Z"/><polygon points="23,7 30,2 30,12"/></g>
+        <g transform="translate(230,52) scale(0.9)"><path d="M0,7 C7,1 17,1 24,7 C17,13 7,13 0,7 Z"/><polygon points="23,7 30,2 30,12"/></g>
+        <g transform="translate(275,58) scale(0.85)"><path d="M0,7 C7,1 17,1 24,7 C17,13 7,13 0,7 Z"/><polygon points="23,7 30,2 30,12"/></g>
+        <g transform="translate(318,46) scale(0.8)"><path d="M0,7 C7,1 17,1 24,7 C17,13 7,13 0,7 Z"/><polygon points="23,7 30,2 30,12"/></g>
+      </svg>
+
+      <div class="journey-bar">
+        <span id="stageNumLabel">1단계</span>
+        <div class="journey-track">
+          <div class="journey-fill" id="journeyFill"></div>
+          <span class="journey-whale" id="journeyWhale" style="left:10%;">🐳</span>
+        </div>
+        <span id="timerLabel">⏱ 0초</span>
+        <span id="wordProgress">1/10</span>
+      </div>
+
+      <div class="bg-bubble" style="left:12%;width:14px;height:14px;animation-duration:5.5s;"></div>
+      <div class="bg-bubble" style="left:28%;width:8px;height:8px;animation-duration:4.3s;animation-delay:1.2s;"></div>
+      <div class="bg-bubble" style="left:62%;width:11px;height:11px;animation-duration:5.0s;animation-delay:0.8s;"></div>
+      <div class="bg-bubble" style="left:82%;width:16px;height:16px;animation-duration:6.2s;animation-delay:0.4s;"></div>
+
+      <svg class="creature c-fish-yellow" width="110" height="58" viewBox="0 0 110 58">
+        <g transform="translate(4, 24)">
+          <path d="M12,14 C18,3 34,3 40,14 C34,25 18,25 12,14 Z" fill="#FDE047"/>
+          <path d="M22,5 Q24,14 22,23 M28,5 Q30,14 28,23" stroke="#38BDF8" stroke-width="3.2" fill="none"/>
+          <path d="M17,7 Q18,14 17,21" stroke="#FFFFFF" stroke-width="2" fill="none"/>
+          <polygon points="39,14 48,7 46,14 48,21" fill="#FACC15"/>
+          <circle cx="16" cy="12" r="2" fill="#0F172A"/>
+        </g>
+        <g transform="translate(38, 2) scale(0.9)">
+          <path d="M12,14 C18,3 34,3 40,14 C34,25 18,25 12,14 Z" fill="#FDE047"/>
+          <path d="M22,5 Q24,14 22,23 M28,5 Q30,14 28,23" stroke="#38BDF8" stroke-width="3.2" fill="none"/>
+          <path d="M17,7 Q18,14 17,21" stroke="#FFFFFF" stroke-width="2" fill="none"/>
+          <polygon points="39,14 48,7 46,14 48,21" fill="#FACC15"/>
+          <circle cx="16" cy="12" r="2" fill="#0F172A"/>
+        </g>
+        <g transform="translate(54, 30) scale(0.85)">
+          <path d="M12,14 C18,3 34,3 40,14 C34,25 18,25 12,14 Z" fill="#FDE047"/>
+          <path d="M22,5 Q24,14 22,23 M28,5 Q30,14 28,23" stroke="#38BDF8" stroke-width="3.2" fill="none"/>
+          <path d="M17,7 Q18,14 17,21" stroke="#FFFFFF" stroke-width="2" fill="none"/>
+          <polygon points="39,14 48,7 46,14 48,21" fill="#FACC15"/>
+          <circle cx="16" cy="12" r="2" fill="#0F172A"/>
+        </g>
+      </svg>
+
+      <svg class="creature c-fish-orange" width="116" height="58" viewBox="0 0 116 58">
+        <g transform="translate(2, 20)">
+          <path d="M12,15 C18,3 36,3 43,15 C36,27 18,27 12,15 Z" fill="#F59E0B"/>
+          <path d="M21,5 Q23,15 21,25 M29,5 Q31,15 29,25" stroke="#FFFFFF" stroke-width="3" fill="none"/>
+          <polygon points="42,15 52,7 49,15 52,23" fill="#FACC15"/>
+          <circle cx="16" cy="13" r="2.1" fill="#0F172A"/>
+        </g>
+        <g transform="translate(46, 2) scale(0.85)">
+          <path d="M12,15 C18,3 36,3 43,15 C36,27 18,27 12,15 Z" fill="#F59E0B"/>
+          <path d="M21,5 Q23,15 21,25 M29,5 Q31,15 29,25" stroke="#FFFFFF" stroke-width="3" fill="none"/>
+          <polygon points="42,15 52,7 49,15 52,23" fill="#FACC15"/>
+          <circle cx="16" cy="13" r="2.1" fill="#0F172A"/>
+        </g>
+        <g transform="translate(74, 24) scale(0.65)">
+          <path d="M12,15 C18,3 36,3 43,15 C36,27 18,27 12,15 Z" fill="#F59E0B"/>
+          <path d="M21,5 Q23,15 21,25 M29,5 Q31,15 29,25" stroke="#FFFFFF" stroke-width="3" fill="none"/>
+          <polygon points="42,15 52,7 49,15 52,23" fill="#FACC15"/>
+          <circle cx="16" cy="13" r="2.1" fill="#0F172A"/>
+        </g>
+      </svg>
+
+      <svg class="scroll-layer scroll-far" viewBox="0 0 1200 110" preserveAspectRatio="none">
+        <path d="M0,110 L0,60 Q90,26 180,58 T360,48 T540,62 L600,56 L600,110 Z" fill="#78C2EB"/>
+        <path d="M600,110 L600,56 Q690,26 780,58 T960,48 T1140,62 L1200,56 L1200,110 Z" fill="#78C2EB"/>
+      </svg>
+
+      <svg class="scroll-layer scroll-near" viewBox="0 0 1200 145" preserveAspectRatio="none">
+        <g>
+          <path d="M0,145 L0,70 Q35,55 68,85 L95,145 Z" fill="#D1D5DB"/>
+          <path d="M90,145 L112,95 Q145,82 178,105 L205,145 Z" fill="#B8C2CC"/>
+          <path d="M34,82 Q24,48 36,20 M48,88 Q58,52 46,24" stroke="#22A722" stroke-width="9" fill="none" stroke-linecap="round"/>
+          <path d="M10,145 L18,108 M18,125 L4,112 M18,120 L34,106 M34,145 L34,116" stroke="#F04D23" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <path d="M56,145 Q48,118 58,94 M74,145 Q84,120 72,96" stroke="#1EA82C" stroke-width="8" fill="none" stroke-linecap="round"/>
+          <path d="M108,145 Q96,112 80,88 M116,145 Q118,105 110,74 M124,145 Q140,110 156,88" stroke="#53B2E8" stroke-width="6" fill="none" stroke-linecap="round"/>
+          <path d="M178,145 L178,108 M178,124 L158,104 M178,118 L202,98" stroke="#C0DC30" stroke-width="8" fill="none" stroke-linecap="round"/>
+          <rect x="252" y="102" width="14" height="43" rx="7" fill="#F97316"/>
+          <rect x="268" y="114" width="13" height="31" rx="6.5" fill="#EA580C"/>
+          <path d="M275,145 Q315,105 385,95 Q455,85 505,45 Q555,22 600,45 L600,145 Z" fill="#D4BE8D"/>
+          <circle cx="340" cy="126" r="3" fill="#B59F6D"/><circle cx="390" cy="112" r="2.5" fill="#B59F6D"/>
+          <circle cx="445" cy="122" r="3" fill="#B59F6D"/><circle cx="520" cy="70" r="2.5" fill="#B59F6D"/>
+          <path d="M525,44 Q515,18 492,8 M536,42 Q540,14 522,4 M546,44 Q565,20 582,12" stroke="#2D6A9F" stroke-width="6" fill="none" stroke-linecap="round"/>
+          <path d="M578,86 L562,62 M570,74 L584,56 M562,62 L546,58" stroke="#4CA8DC" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <ellipse cx="478" cy="108" rx="34" ry="26" fill="#C2AF84" opacity="0.6"/>
+          <path d="M452,114 Q478,132 506,114 Q478,106 452,114 Z" fill="#E85A34"/>
+          <path d="M460,82 Q488,76 504,106 Q478,104 460,82 Z" fill="#F59E0B"/>
+          <circle cx="480" cy="106" r="11" fill="#FFFFFF"/>
+          <path d="M542,145 Q532,112 544,82 M562,145 Q572,112 560,78" stroke="#22A722" stroke-width="8" fill="none" stroke-linecap="round"/>
+        </g>
+        <g transform="translate(600, 0)">
+          <path d="M0,145 L0,70 Q35,55 68,85 L95,145 Z" fill="#D1D5DB"/>
+          <path d="M90,145 L112,95 Q145,82 178,105 L205,145 Z" fill="#B8C2CC"/>
+          <path d="M34,82 Q24,48 36,20 M48,88 Q58,52 46,24" stroke="#22A722" stroke-width="9" fill="none" stroke-linecap="round"/>
+          <path d="M10,145 L18,108 M18,125 L4,112 M18,120 L34,106 M34,145 L34,116" stroke="#F04D23" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <path d="M56,145 Q48,118 58,94 M74,145 Q84,120 72,96" stroke="#1EA82C" stroke-width="8" fill="none" stroke-linecap="round"/>
+          <path d="M108,145 Q96,112 80,88 M116,145 Q118,105 110,74 M124,145 Q140,110 156,88" stroke="#53B2E8" stroke-width="6" fill="none" stroke-linecap="round"/>
+          <path d="M178,145 L178,108 M178,124 L158,104 M178,118 L202,98" stroke="#C0DC30" stroke-width="8" fill="none" stroke-linecap="round"/>
+          <rect x="252" y="102" width="14" height="43" rx="7" fill="#F97316"/>
+          <rect x="268" y="114" width="13" height="31" rx="6.5" fill="#EA580C"/>
+          <path d="M275,145 Q315,105 385,95 Q455,85 505,45 Q555,22 600,45 L600,145 Z" fill="#D4BE8D"/>
+          <circle cx="340" cy="126" r="3" fill="#B59F6D"/><circle cx="390" cy="112" r="2.5" fill="#B59F6D"/>
+          <circle cx="445" cy="122" r="3" fill="#B59F6D"/><circle cx="520" cy="70" r="2.5" fill="#B59F6D"/>
+          <path d="M525,44 Q515,18 492,8 M536,42 Q540,14 522,4 M546,44 Q565,20 582,12" stroke="#2D6A9F" stroke-width="6" fill="none" stroke-linecap="round"/>
+          <path d="M578,86 L562,62 M570,74 L584,56 M562,62 L546,58" stroke="#4CA8DC" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <ellipse cx="478" cy="108" rx="34" ry="26" fill="#C2AF84" opacity="0.6"/>
+          <path d="M452,114 Q478,132 506,114 Q478,106 452,114 Z" fill="#E85A34"/>
+          <path d="M460,82 Q488,76 504,106 Q478,104 460,82 Z" fill="#F59E0B"/>
+          <circle cx="480" cy="106" r="11" fill="#FFFFFF"/>
+          <path d="M542,145 Q532,112 544,82 M562,145 Q572,112 560,78" stroke="#22A722" stroke-width="8" fill="none" stroke-linecap="round"/>
+        </g>
+      </svg>
+
+      <div class="whale-wrap" id="whaleWrap">
+        <svg class="whale-bob" viewBox="0 0 220 165" fill="none">
+          <defs>
+            <clipPath id="whaleBellyClip">
+              <path d="M72,118 C102,134 152,134 195,104 C193,132 162,148 118,148 C90,148 76,136 72,118 Z"/>
+            </clipPath>
+          </defs>
+          <g class="spout-anim">
+            <path d="M138,40 C130,30 122,22 126,16 C130,11 138,16 140,26 C141,32 140,38 138,40 Z" fill="#85CDF2"/>
+            <path d="M148,37 C146,24 146,12 153,10 C160,9 162,19 156,29 C153,34 150,37 148,37 Z" fill="#85CDF2"/>
+            <path d="M156,43 C162,33 170,26 175,31 C180,36 172,43 163,44 C159,44 157,44 156,43 Z" fill="#85CDF2"/>
+          </g>
+          <path d="M56,96 C38,84 18,74 18,62 C18,52 34,50 46,60 C52,50 66,42 74,50 C80,58 72,78 64,92 Z" fill="#399EDB"/>
+          <path d="M54,96 C54,82 70,48 128,46 C174,44 198,74 196,104 C194,132 162,148 118,148 C78,148 54,124 54,96 Z" fill="#399EDB"/>
+          <g clip-path="url(#whaleBellyClip)">
+            <rect x="64" y="100" width="136" height="52" fill="#F0F9FF"/>
+            <path d="M88,136 Q126,144 166,132" stroke="#BAE6FD" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+            <path d="M102,143 Q134,148 160,140" stroke="#BAE6FD" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          </g>
+          <path d="M112,108 C98,116 96,130 110,132 C122,133 130,122 126,110 Z" fill="#2E8BC7" stroke="#0E71B0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <ellipse cx="168" cy="96" rx="6" ry="3.5" fill="#FDA4AF" opacity="0.75"/>
+          <circle cx="158" cy="88" r="6" fill="#1D352B"/>
+          <circle cx="144" cy="96" r="7.5" fill="#EB7A80"/>
+          <path id="mouthClosed" d="M164,100 Q178,108 195,97" stroke="#0E71B0" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+          <ellipse id="mouthOpen" cx="182" cy="102" rx="13" ry="14" fill="#FF758F" stroke="#0E71B0" stroke-width="3.8" style="display:none;"/>
+        </svg>
+      </div>
+
+      <div class="word-bubble" id="wordBubble">
+        <div class="word-bubble-text" id="wordText">아</div>
+      </div>
+      <div class="live-speech-pill" id="liveSpeechPill">
+        <span class="live-speech-dot"></span>
+        <span id="liveSpeechText">말씀하세요...</span>
+      </div>
+      <div class="pop-score" id="popScore">+10!</div>
+    </div>
+
+    <section class="panel">
+      <div class="panel-top">
+        <span class="stage-desc" id="stageDesc">1단계 · 입을 크게 벌려 1음절씩 또렷하게</span>
+        <div class="tts-speed-row">
+          <button type="button" class="tts-mini-btn" data-tts-rate="1.0">🔊 정속</button>
+          <button type="button" class="tts-mini-btn" data-tts-rate="0.7">🐢 0.7배속</button>
+          <button type="button" class="tts-mini-btn" data-tts-rate="0.5">🐌 0.5배속</button>
+        </div>
+      </div>
+
+      <div class="mic-status-box" id="micStatusBox">
+        <div class="mic-status-head">
+          <span id="micStatusLabel">마이크 버튼을 누르고 또렷하게 말해 보세요</span>
+          <span class="wave-dots"><span></span><span></span><span></span></span>
+        </div>
+        <div class="mic-heard" id="micHeardText">대기 중...</div>
+        <div class="star-row" id="starRow">
+          <span class="stars-visual" id="starsVisual"></span>
+          <span class="acc-badge" id="accBadge"></span>
+        </div>
+      </div>
+
+      <div class="tts-offer-box" id="ttsOfferBox">
+        <div class="tts-offer-title" id="ttsOfferTitle">발음이 잘 안 잡히네요. 발음을 들려드릴까요?</div>
+        <div class="tts-offer-actions">
+          <button type="button" class="tts-offer-btn tts-offer-yes" id="ttsOfferYes">🔊 네, 들어볼래요</button>
+          <button type="button" class="tts-offer-btn tts-offer-no" id="ttsOfferNo">괜찮아요</button>
+        </div>
+      </div>
+
+      <button type="button" class="mic-main-btn" id="micBtn">🎤 마이크 켜고 말하기</button>
+
+      <div class="btn-row">
+        <button type="button" class="action-btn btn-retry" id="retryBtn">🔄 다시</button>
+        <button type="button" class="action-btn btn-prev" id="prevBtn">⬅️ 되돌아가기</button>
+        <button type="button" class="action-btn btn-skip" id="skipBtn">⏭️ 넘기기</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="cheer-overlay" id="cheerOverlay">
+    <div class="cheer-card">
+      <div class="cheer-art" id="cheerArt"></div>
+      <span class="cheer-badge" id="cheerBadge">1단계 완료!</span>
+      <h2 class="cheer-name" id="cheerName">바다 토끼</h2>
+      <p class="cheer-msg" id="cheerMsg"></p>
+      <button type="button" class="cheer-btn" id="cheerNextBtn">다음 단계로 헤엄치기!</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const CHEER_SVGS = {
+        rabbit: `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="#E0F7FA"/><ellipse cx="46" cy="30" rx="8" ry="20" fill="#FFF" stroke="#334E68" stroke-width="3"/><ellipse cx="74" cy="30" rx="8" ry="20" fill="#FFF" stroke="#334E68" stroke-width="3"/><ellipse cx="46" cy="30" rx="4" ry="13" fill="#FFB3C6"/><ellipse cx="74" cy="30" rx="4" ry="13" fill="#FFB3C6"/><circle cx="60" cy="70" r="28" fill="#FFF" stroke="#334E68" stroke-width="3"/><circle cx="50" cy="66" r="3.5" fill="#102A43"/><circle cx="70" cy="66" r="3.5" fill="#102A43"/><ellipse cx="43" cy="74" rx="5" ry="3" fill="#FF8FAB"/><ellipse cx="77" cy="74" rx="5" ry="3" fill="#FF8FAB"/><path d="M54 76 Q60 82 66 76" stroke="#102A43" stroke-width="2.8" fill="none" stroke-linecap="round"/></svg>`,
+        mermaid: `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="#E0FBFC"/><path d="M36 52 C36 26, 84 26, 84 52 C88 68, 82 82, 74 86 L46 86 C38 82, 32 68, 36 52 Z" fill="#E63946"/><circle cx="60" cy="54" r="20" fill="#FFE5D9"/><circle cx="53" cy="52" r="2.8" fill="#102A43"/><circle cx="67" cy="52" r="2.8" fill="#102A43"/><path d="M55 61 Q60 66 65 61" stroke="#E07A5F" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M46 76 Q60 72 74 76 L70 102 Q60 108 50 102 Z" fill="#2EC4B6"/></svg>`,
+        nemo: `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="#CAF0F8"/><path d="M28 60 C38 36, 78 36, 90 60 C78 84, 38 84, 28 60 Z" fill="#FF7B00" stroke="#102A43" stroke-width="3"/><polygon points="88,60 106,44 106,76" fill="#FF9E00" stroke="#102A43" stroke-width="3"/><path d="M50 41 Q54 60 50 79 M68 42 Q72 60 68 78" stroke="#FFF" stroke-width="6" fill="none"/><circle cx="40" cy="56" r="4" fill="#102A43"/><circle cx="41.5" cy="54.5" r="1.4" fill="#FFF"/></svg>`,
+        moana: `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="#D8F3DC"/><path d="M32 58 C32 24, 88 24, 88 58 C90 78, 84 94, 74 98 L46 98 C36 94, 30 78, 32 58 Z" fill="#3D2B1F"/><circle cx="60" cy="56" r="20" fill="#D4A373"/><circle cx="53" cy="54" r="2.8" fill="#102A43"/><circle cx="67" cy="54" r="2.8" fill="#102A43"/><path d="M54 63 Q60 68 66 63" stroke="#102A43" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="78" cy="40" r="7" fill="#FF758F"/><circle cx="78" cy="40" r="2.5" fill="#FFE066"/></svg>`,
+        ponyo: `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="#FFE5EC"/><ellipse cx="60" cy="70" rx="28" ry="24" fill="#FF4D6D"/><circle cx="60" cy="54" r="21" fill="#FFE5D9"/><path d="M40 44 Q60 28 80 44" stroke="#C9184A" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="52" cy="54" r="3" fill="#102A43"/><circle cx="68" cy="54" r="3" fill="#102A43"/><ellipse cx="45" cy="61" rx="4.5" ry="2.8" fill="#FF8FAB"/><ellipse cx="75" cy="61" rx="4.5" ry="2.8" fill="#FF8FAB"/><path d="M54 63 Q60 68 66 63" stroke="#102A43" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`,
+        poseidon: `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="#DBEAFE"/><circle cx="60" cy="52" r="20" fill="#FFE5D9"/><path d="M40 62 Q60 94 80 62" fill="#E2E8F0" stroke="#64748B" stroke-width="2"/><polygon points="44,34 52,20 60,32 68,20 76,34" fill="#FACC15" stroke="#CA8A04" stroke-width="2"/><circle cx="53" cy="50" r="2.8" fill="#102A43"/><circle cx="67" cy="50" r="2.8" fill="#102A43"/><path d="M94 26 L94 98 M86 38 L86 26 M102 38 L102 26 M86 38 Q94 44 102 38" stroke="#EAB308" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
+        dragonking: `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="#FEF3C7"/><circle cx="60" cy="60" r="26" fill="#10B981" stroke="#065F46" stroke-width="3"/><path d="M42 36 L34 20 M78 36 L86 20" stroke="#F59E0B" stroke-width="5" stroke-linecap="round"/><polygon points="46,36 60,22 74,36" fill="#FBBF24" stroke="#B45309" stroke-width="2"/><circle cx="50" cy="56" r="3.5" fill="#102A43"/><circle cx="70" cy="56" r="3.5" fill="#102A43"/><path d="M46 70 Q60 80 74 70" stroke="#FFF" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>`
+      };
+
+      const STAGES = [
+        { id: 1, label: "1단계 · 1음절", desc: "1단계 · 입을 크게 벌려 1음절씩 또렷하게", points: 10, words: ["아", "오", "우", "이", "바", "마", "파", "가", "나", "다"],
+          cheer: { key: "rabbit", name: "바다 토끼", msg: "별주부전 토끼처럼 깡총! 1단계 정말 잘하셨어요. 오늘도 힘내시고 얼른 쾌차하세요!" } },
+        { id: 2, label: "2단계 · 2음절", desc: "2단계 · 2음절 낱말을 천천히 이어 말하기", points: 15, words: ["바다", "나비", "엄마", "아빠", "우유", "모자", "포도", "고래", "구름", "사과"],
+          cheer: { key: "mermaid", name: "인어공주 에리얼", msg: "반짝이는 바다에서 노래하듯! 2단계도 멋지게 넘기셨네요. 하루하루 더 좋아지실 거예요!" } },
+        { id: 3, label: "3단계 · 3음절", desc: "3단계 · 3음절 낱말의 끝소리까지 명확하게", points: 20, words: ["바나나", "코끼리", "토마토", "자동차", "강아지", "고구마", "도서관", "비행기", "무지개", "우체국"],
+          cheer: { key: "nemo", name: "아기 물고기 니모", msg: "작은 지느러미로 끝까지 헤엄쳤어요! 3단계 완주 축하드려요. 조금씩 분명히 나아지고 있어요!" } },
+        { id: 4, label: "4단계 · 4음절+", desc: "4단계 · 긴 낱말과 된소리 힘주어 발음하기", points: 25, words: ["대한민국", "김치찌개", "아이스크림", "할아버지", "엘리베이터", "떡볶이집", "버스정류장", "지하철역", "어린이날", "수박화채"],
+          cheer: { key: "moana", name: "모아나", msg: "바다가 당신을 응원하고 있어요! 4단계 돌파 정말 대단해요. 쾌차를 진심으로 빌어요!" } },
+        { id: 5, label: "5단계 · 2어절", desc: "5단계 · 두 어절을 끊기지 않게 자연스럽게", points: 30, words: ["물 주세요", "밥 먹어요", "문 닫아요", "손 씻어요", "집에 가요", "약 먹어요", "불 켜세요", "잘 자요", "크게 말해요", "천천히 가요"],
+          cheer: { key: "ponyo", name: "아기 물고기 포뇨", msg: "포뇨처럼 씩씩하고 밝게! 5단계 어절 연습까지 훌륭해요. 맛있는 거 드시고 기운 내세요!" } },
+        { id: 6, label: "6단계 · 짧은 문장", desc: "6단계 · 3~4어절 짧은 문장 호흡 맞춰 말하기", points: 40, words: ["오늘 날씨가 좋아요", "아침 식사 하셨어요", "목이 말라서 물 마셔요", "천천히 또박또박 말해요", "기분이 정말 상쾌해요", "바닷가에서 고래를 봤어요"],
+          cheer: { key: "poseidon", name: "바다의 신 포세이돈", msg: "삼지창처럼 힘찬 발음이에요! 6단계 짧은 문장까지 정복하셨군요. 곧 건강하게 회복하실 겁니다!" } },
+        { id: 7, label: "7단계 · 긴 문장", desc: "7단계 · 실생활 긴 문장을 끝까지 또렷하게", points: 50, words: ["오늘 아침에 일찍 일어나서 산책을 했어요", "점심 먹고 나서 약 챙겨 먹는 걸 잊지 마세요", "가족들과 함께 맛있는 저녁을 먹으러 갈 거예요", "숨을 깊이 들이마시고 한 글자씩 천천히 말해요"],
+          cheer: { key: "dragonking", name: "동해 용왕님", msg: "드디어 마지막 7단계까지 모두 완주하셨습니다! 용왕의 기운을 담아 완치와 쾌차를 진심으로 기원합니다!" } }
+      ];
+
+      let stageIdx = 0;
+      let wordIdx = 0;
+      let score = Number(localStorage.getItem("whale_mic_score") || 0);
+      let best = Number(localStorage.getItem("whale_mic_best") || 0);
+      let busy = false;
+      let failCount = 0;
+      let wordStartMs = Date.now();
+      let timerInterval = null;
+
+      let audioCtx = null;
+      let bgmOn = false;
+      let bgmTimer = null;
+      let bgmStep = 0;
+      const BGM_NOTES = [261.63, 329.63, 392.00, 493.88, 440.00, 392.00, 329.63, 293.66];
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+      let isListening = false;
+      let wantListening = false;
+      let recSessionId = 0;
+      let minResultIndex = 0;
+      let lastEventResultLen = 0;
+      let isTtsSpeaking = false;
+      let ttsCooldownUntil = 0;
+      let ttsSafetyTimer = null;
+
+      const envBanner = document.getElementById("envBanner");
+      const stageTabs = document.getElementById("stageTabs");
+      const bgmBtn = document.getElementById("bgmBtn");
+      const scorePill = document.getElementById("scorePill");
+      const bestPill = document.getElementById("bestPill");
+      const stageDesc = document.getElementById("stageDesc");
+      const stageNumLabel = document.getElementById("stageNumLabel");
+      const timerLabel = document.getElementById("timerLabel");
+      const wordProgress = document.getElementById("wordProgress");
+      const journeyFill = document.getElementById("journeyFill");
+      const journeyWhale = document.getElementById("journeyWhale");
+      const wordBubble = document.getElementById("wordBubble");
+      const wordText = document.getElementById("wordText");
+      const whaleWrap = document.getElementById("whaleWrap");
+      const mouthClosed = document.getElementById("mouthClosed");
+      const mouthOpen = document.getElementById("mouthOpen");
+      const popScore = document.getElementById("popScore");
+      const ttsSpeedBtns = document.querySelectorAll("[data-tts-rate]");
+      const micStatusBox = document.getElementById("micStatusBox");
+      const micStatusLabel = document.getElementById("micStatusLabel");
+      const micHeardText = document.getElementById("micHeardText");
+      const starRow = document.getElementById("starRow");
+      const starsVisual = document.getElementById("starsVisual");
+      const accBadge = document.getElementById("accBadge");
+      const ttsOfferBox = document.getElementById("ttsOfferBox");
+      const ttsOfferTitle = document.getElementById("ttsOfferTitle");
+      const ttsOfferYes = document.getElementById("ttsOfferYes");
+      const ttsOfferNo = document.getElementById("ttsOfferNo");
+      const micBtn = document.getElementById("micBtn");
+      const retryBtn = document.getElementById("retryBtn");
+      const prevBtn = document.getElementById("prevBtn");
+      const skipBtn = document.getElementById("skipBtn");
+      const cheerOverlay = document.getElementById("cheerOverlay");
+      const cheerArt = document.getElementById("cheerArt");
+      const cheerBadge = document.getElementById("cheerBadge");
+      const cheerName = document.getElementById("cheerName");
+      const cheerMsg = document.getElementById("cheerMsg");
+      const cheerNextBtn = document.getElementById("cheerNextBtn");
+
+      // Check execution environment for microphone & SpeechRecognition
+      if (location.protocol === "file:" || location.protocol === "content:") {
+        envBanner.innerHTML = "⚠️ 폰/PC에 저장된 파일(<code>" + location.protocol + "</code>)로 직접 열면 보안상 마이크가 차단돼요. <strong>tiiny.host</strong> 등에 올려 <strong>https://</strong> 주소로 열어 주세요. (수동 버튼과 발음 듣기는 지금도 쓸 수 있어요)";
+        envBanner.classList.add("show");
+      } else if (!SpeechRecognition) {
+        envBanner.innerHTML = "ℹ️ 이 환경에서는 마이크 음성 인식이 제한돼요. 상단 발음 듣기(1.0x·0.7x·0.5x)로 연습하고 <strong>🫧 잘 말했어요!</strong> 버튼으로 진행해 보세요.";
+        envBanner.classList.add("show");
+        micBtn.style.display = "none";
+      }
+
+      function getCtx() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      }
+
+      function playBgmNote() {
+        const ctx = getCtx();
+        if (!ctx || !bgmOn) return;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(BGM_NOTES[bgmStep % BGM_NOTES.length], now);
+          bgmStep += 1;
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.045, now + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.9);
+        } catch (_) {}
+      }
+
+      bgmBtn.addEventListener("click", () => {
+        bgmOn = !bgmOn;
+        if (bgmOn) {
+          getCtx();
+          bgmBtn.textContent = "🎵 배경음 끄기";
+          bgmBtn.classList.add("on");
+          playBgmNote();
+          bgmTimer = setInterval(playBgmNote, 750);
+        } else {
+          bgmBtn.textContent = "🎵 배경음 켜기";
+          bgmBtn.classList.remove("on");
+          if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+        }
+      });
+
+      function playPopSound() {
+        const ctx = getCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(980, now + 0.09);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+
+          const osc2 = ctx.createOscillator();
+          const gain2 = ctx.createGain();
+          osc2.type = "triangle";
+          osc2.frequency.setValueAtTime(660, now + 0.07);
+          osc2.frequency.setValueAtTime(880, now + 0.14);
+          gain2.gain.setValueAtTime(0.16, now + 0.07);
+          gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc2.connect(gain2);
+          gain2.connect(ctx.destination);
+          osc2.start(now + 0.07);
+          osc2.stop(now + 0.34);
+        } catch (_) {}
+      }
+
+      function playFanfare() {
+        const ctx = getCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(freq, now + i * 0.11);
+            gain.gain.setValueAtTime(0.18, now + i * 0.11);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.38);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.11);
+            osc.stop(now + i * 0.11 + 0.4);
+          });
+        } catch (_) {}
+      }
+
+      function playRetrySound() {
+        const ctx = getCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(170, now + 0.18);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        } catch (_) {}
+      }
+
+      function setMouth(open) {
+        mouthClosed.style.display = open ? "none" : "block";
+        mouthOpen.style.display = open ? "block" : "none";
+      }
+
+      function speakWord(text, rate = 0.85, onEnd) {
+        if (!("speechSynthesis" in window) || !text) {
+          if (onEnd) onEnd();
+          return;
+        }
+        try {
+          if (ttsSafetyTimer) { clearTimeout(ttsSafetyTimer); ttsSafetyTimer = null; }
+          window.speechSynthesis.cancel();
+          isTtsSpeaking = true;
+          let finished = false;
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            if (ttsSafetyTimer) { clearTimeout(ttsSafetyTimer); ttsSafetyTimer = null; }
+            isTtsSpeaking = false;
+            ttsCooldownUntil = Date.now() + 120;
+            if (onEnd) onEnd();
+          };
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = "ko-KR";
+          utter.rate = rate;
+          utter.pitch = 1.08;
+          utter.onend = finish;
+          utter.onerror = finish;
+          ttsSafetyTimer = setTimeout(finish, Math.max(700, Math.min(2000, text.length * 160 + 350)));
+          window.speechSynthesis.speak(utter);
+        } catch (_) {
+          isTtsSpeaking = false;
+          if (onEnd) onEnd();
+        }
+      }
+
+      function normalizeKo(str) {
+        return (str || "")
+          .replace(/[\s.,!?~'"…·]/g, "")
+          .trim();
+      }
+
+      const CHO = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+      const JUNG = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
+      const JONG = ["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+
+      function decomposeHangul(str) {
+        const out = [];
+        for (const ch of str) {
+          const code = ch.charCodeAt(0);
+          if (code >= 0xAC00 && code <= 0xD7A3) {
+            const idx = code - 0xAC00;
+            const c = Math.floor(idx / (21 * 28));
+            const j = Math.floor((idx % (21 * 28)) / 28);
+            const f = idx % 28;
+            out.push(CHO[c], JUNG[j]);
+            if (JONG[f]) out.push(JONG[f]);
+          } else {
+            out.push(ch);
+          }
+        }
+        return out;
+      }
+
+      function levenshtein(a, b) {
+        const m = a.length, n = b.length;
+        const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+        for (let i = 0; i <= m; i++) dp[i][0] = i;
+        for (let j = 0; j <= n; j++) dp[0][j] = j;
+        for (let i = 1; i <= m; i++) {
+          for (let j = 1; j <= n; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+          }
+        }
+        return dp[m][n];
+      }
+
+      function evaluatePronunciation(heard, target) {
+        const h = normalizeKo(heard);
+        const t = normalizeKo(target);
+        if (!h || !t) return { accuracy: 0, stars: 0, passed: false };
+
+        let accuracy = 0;
+        if (h === t) {
+          accuracy = 100;
+        } else if (h.includes(t)) {
+          accuracy = Math.max(90, Math.round((t.length / h.length) * 100));
+        } else {
+          const jamoH = decomposeHangul(h);
+          const jamoT = decomposeHangul(t);
+          const dist = levenshtein(jamoH, jamoT);
+          const maxLen = Math.max(jamoH.length, jamoT.length, 1);
+          accuracy = Math.max(0, Math.round((1 - dist / maxLen) * 100));
+
+          const singleMap = {
+            "아": ["아", "아아", "하", "어"],
+            "오": ["오", "오오", "어", "우"],
+            "우": ["우", "우우", "오"],
+            "이": ["이", "이이", "히", "2"],
+            "바": ["바", "파", "봐"],
+            "마": ["마", "바", "뭐"],
+            "파": ["파", "하", "바"],
+            "가": ["가", "카"],
+            "나": ["나", "다"],
+            "다": ["다", "나", "따"]
+          };
+          if (t.length === 1 && singleMap[t] && singleMap[t].some(v => h.includes(v))) {
+            accuracy = Math.max(accuracy, 85);
+          }
+        }
+
+        let stars = 0;
+        if (accuracy >= 90) stars = 5;
+        else if (accuracy >= 75) stars = 4;
+        else if (accuracy >= 60) stars = 3;
+        else if (accuracy >= 40) stars = 2;
+        else if (accuracy > 0) stars = 1;
+
+        return { accuracy, stars, passed: stars >= 3 };
+      }
+
+      function renderStars(stars, accuracy, customLabel) {
+        if (stars === null || stars === undefined) {
+          starRow.classList.remove("show");
+          return;
+        }
+        let html = "";
+        for (let i = 1; i <= 5; i++) {
+          html += `<span class="${i <= stars ? "star-on" : "star-off"}">★</span>`;
+        }
+        starsVisual.innerHTML = html;
+        accBadge.textContent = customLabel || `정확도 ${accuracy}% · ★ ${stars}/5`;
+        starRow.classList.add("show");
+      }
+
+      function updateMicUI(mode, label, heardText, starInfo) {
+        micStatusBox.classList.remove("listening", "success");
+        if (mode === "listening") {
+          micStatusBox.classList.add("listening");
+          micBtn.classList.add("active");
+          micBtn.textContent = "⏹️ 듣기 중지";
+        } else {
+          if (mode === "success") micStatusBox.classList.add("success");
+          micBtn.classList.remove("active");
+          micBtn.textContent = "🎤 마이크 켜고 말하기";
+        }
+        if (label !== undefined) micStatusLabel.textContent = label;
+        if (heardText !== undefined) micHeardText.textContent = heardText;
+        const livePill = document.getElementById("liveSpeechPill");
+        const liveText = document.getElementById("liveSpeechText");
+        if (livePill && liveText) {
+          if (mode === "listening") {
+            livePill.classList.add("show", "listening");
+            livePill.classList.remove("success");
+            liveText.textContent = heardText || "말씀하세요...";
+          } else if (mode === "success") {
+            livePill.classList.add("show", "success");
+            livePill.classList.remove("listening");
+            liveText.textContent = heardText || "정확해요!";
+          } else {
+            livePill.classList.remove("show", "listening", "success");
+          }
+        }
+        if (starInfo !== undefined) {
+          renderStars(starInfo ? starInfo.stars : null, starInfo ? starInfo.accuracy : 0, starInfo ? starInfo.label : "");
+        }
+      }
+
+      function registerFailure(heard, evalResult) {
+        failCount += 1;
+        playRetrySound();
+        wordBubble.classList.remove("shake");
+        void wordBubble.offsetWidth;
+        wordBubble.classList.add("shake");
+
+        const heardInfo = heard ? `들은 말: "${heard}" · ` : "";
+        const starInfo = evalResult ? { stars: evalResult.stars, accuracy: evalResult.accuracy } : { stars: 0, accuracy: 0 };
+        updateMicUI(
+          wantListening ? "listening" : "idle",
+          `${heardInfo}조금 더 크고 또렷하게 말해 보세요 (${failCount}회)`,
+          heard || "소리가 잘 안 들렸어요",
+          starInfo
+        );
+
+        if (failCount >= 2) {
+          const curWord = STAGES[stageIdx].words[wordIdx];
+          ttsOfferTitle.textContent = `"${curWord}" 발음이 잘 안 잡히네요. 발음을 들려드릴까요?`;
+          ttsOfferBox.classList.add("show");
+        }
+      }
+
+      function startListening() {
+        if (!SpeechRecognition || busy) return;
+        const myId = ++recSessionId;
+        if (recognition) {
+          recognition.onstart = null;
+          recognition.onresult = null;
+          recognition.onerror = null;
+          recognition.onend = null;
+          try { recognition.abort(); } catch (_) {}
+          recognition = null;
+        }
+        isListening = false;
+        wantListening = true;
+        minResultIndex = 0;
+        lastEventResultLen = 0;
+        recognition = new SpeechRecognition();
+        recognition.lang = "ko-KR";
+        recognition.interimResults = true;
+        recognition.continuous = true;
+        recognition.maxAlternatives = 5;
+
+        recognition.onstart = () => {
+          if (myId !== recSessionId) return;
+          isListening = true;
+          updateMicUI("listening", "듣고 있어요! 물방울 글자를 말해 보세요", "말씀하세요...");
+        };
+
+        recognition.onresult = (event) => {
+          if (myId !== recSessionId) return;
+          lastEventResultLen = event.results.length;
+          if (busy || isTtsSpeaking || Date.now() < ttsCooldownUntil) {
+            minResultIndex = event.results.length;
+            return;
+          }
+          let interim = "";
+          let bestEval = { accuracy: 0, stars: 0, passed: false };
+          let bestTranscript = "";
+
+          const startIdx = Math.max(event.resultIndex, minResultIndex);
+          for (let i = startIdx; i < event.results.length; i++) {
+            const res = event.results[i];
+            const target = STAGES[stageIdx].words[wordIdx];
+
+            for (let k = 0; k < res.length; k++) {
+              const cand = res[k].transcript;
+              const ev = evaluatePronunciation(cand, target);
+              if (ev.accuracy >= bestEval.accuracy) {
+                bestEval = ev;
+                bestTranscript = cand;
+              }
+            }
+            if (!res.isFinal) interim += res[0].transcript;
+          }
+
+          if (startIdx >= event.results.length) return;
+
+          const last = event.results[event.results.length - 1];
+          const liveRaw = (interim || bestTranscript || "").trim();
+
+          if (liveRaw) {
+            const liveMsg = `🎙️ "${liveRaw}"`;
+            micHeardText.textContent = liveMsg;
+            const livePill = document.getElementById("liveSpeechPill");
+            const liveText = document.getElementById("liveSpeechText");
+            if (livePill && liveText) {
+              livePill.classList.add("show", "listening");
+              livePill.classList.remove("success");
+              liveText.textContent = liveMsg;
+            }
+          }
+
+          if ((last && last.isFinal && bestEval.passed) || bestEval.accuracy === 100) {
+            minResultIndex = event.results.length;
+            updateMicUI(
+              "success",
+              `정확해요! ${"★".repeat(bestEval.stars)} (${bestEval.accuracy}%)`,
+              `"${bestTranscript.trim()}"`,
+              bestEval
+            );
+            eatWord(true, bestEval);
+            return;
+          }
+
+          if (last && last.isFinal) {
+            minResultIndex = event.results.length;
+            registerFailure(bestTranscript.trim(), bestEval);
+            return;
+          }
+
+          if (interim) {
+            const interimEval = evaluatePronunciation(interim, STAGES[stageIdx].words[wordIdx]);
+            renderStars(interimEval.stars, interimEval.accuracy);
+          }
+        };
+
+        recognition.onerror = (event) => {
+          if (myId !== recSessionId) return;
+          if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+            isListening = false;
+            wantListening = false;
+            updateMicUI("idle", "마이크 권한이 차단되었어요", "https:// 주소에서 크롬 마이크를 허용해 주세요.");
+            return;
+          }
+          if (event.error === "no-speech") {
+            return;
+          }
+          isListening = false;
+        };
+
+        recognition.onend = () => {
+          if (myId !== recSessionId) return;
+          isListening = false;
+          if (wantListening && !busy) {
+            setTimeout(() => {
+              if (wantListening && !busy && !isListening && myId === recSessionId) startListening();
+            }, 250);
+          } else if (!busy) {
+            updateMicUI("idle", "마이크 버튼을 누르고 또렷하게 말해 보세요");
+          }
+        };
+
+        try {
+          recognition.start();
+        } catch (_) {
+          isListening = false;
+        }
+      }
+
+      function stopListening() {
+        wantListening = false;
+        isListening = false;
+        recSessionId++;
+        if (recognition) {
+          recognition.onstart = null;
+          recognition.onresult = null;
+          recognition.onerror = null;
+          recognition.onend = null;
+          try { recognition.stop(); } catch (_) {}
+          recognition = null;
+        }
+        updateMicUI("idle", "마이크 버튼을 누르고 또렷하게 말해 보세요");
+      }
+
+      micBtn.addEventListener("click", () => {
+        if (wantListening) {
+          stopListening();
+        } else {
+          startListening();
+        }
+      });
+
+      ttsSpeedBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const rate = Number(btn.dataset.ttsRate || 1.0);
+          const curWord = STAGES[stageIdx].words[wordIdx];
+          const wasListening = wantListening;
+          if (wasListening && recognition) {
+            try { recognition.abort(); } catch (_) {}
+          }
+          speakWord(curWord, rate, () => {
+            if (wasListening && !busy) startListening();
+          });
+        });
+      });
+
+      ttsOfferYes.addEventListener("click", () => {
+        ttsOfferBox.classList.remove("show");
+        const curWord = STAGES[stageIdx].words[wordIdx];
+        const wasListening = wantListening;
+        if (wasListening && recognition) {
+          try { recognition.abort(); } catch (_) {}
+        }
+        updateMicUI(wasListening ? "listening" : "idle", "잘 들어보고 따라 말해 보세요!", `"${curWord}" 발음 재생 중...`);
+        speakWord(curWord, 0.78, () => {
+          if (wasListening && !busy) {
+            startListening();
+          } else {
+            updateMicUI("idle", "이제 마이크를 켜고 따라 말해 보세요!", "대기 중...");
+          }
+        });
+      });
+
+      ttsOfferNo.addEventListener("click", () => {
+        ttsOfferBox.classList.remove("show");
+      });
+
+      function resetWordTimer() {
+        wordStartMs = Date.now();
+        timerLabel.textContent = "⏱ 0초";
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          if (busy) return;
+          const sec = Math.floor((Date.now() - wordStartMs) / 1000);
+          timerLabel.textContent = "⏱ " + sec + "초";
+        }, 250);
+      }
+
+      function calcTimeBonus(elapsedSec) {
+        if (elapsedSec <= 4) return 10;
+        if (elapsedSec <= 8) return 5;
+        return 0;
+      }
+
+      function showCheerModal(st) {
+        stopListening();
+        playFanfare();
+        cheerArt.innerHTML = CHEER_SVGS[st.cheer.key] || "";
+        cheerBadge.textContent = `${st.id}단계 완료!`;
+        cheerName.textContent = st.cheer.name;
+        cheerMsg.textContent = st.cheer.msg;
+        cheerNextBtn.textContent = stageIdx < STAGES.length - 1 ? "다음 단계로 헤엄치기!" : "처음부터 다시 연습하기!";
+        cheerOverlay.classList.add("show");
+      }
+
+      cheerNextBtn.addEventListener("click", () => {
+        cheerOverlay.classList.remove("show");
+        wordIdx = 0;
+        if (stageIdx < STAGES.length - 1) {
+          stageIdx += 1;
+        } else {
+          stageIdx = 0;
+        }
+        render(true);
+        busy = false;
+      });
+
+      function render(animateBubble) {
+        failCount = 0;
+        ttsOfferBox.classList.remove("show");
+        renderStars(null);
+
+        const st = STAGES[stageIdx];
+        stageTabs.innerHTML = STAGES.map((s, idx) =>
+          `<button type="button" class="stage-btn ${idx === stageIdx ? "active" : ""}" data-stage="${idx}">${s.label}</button>`
+        ).join("");
+
+        scorePill.textContent = "점수 " + score;
+        bestPill.textContent = "최고 " + best;
+        stageDesc.textContent = st.desc;
+        stageNumLabel.textContent = st.id + "단계";
+        wordProgress.textContent = `${wordIdx + 1}/${st.words.length}`;
+
+        const pct = Math.round(((wordIdx + 1) / st.words.length) * 100);
+        journeyFill.style.width = pct + "%";
+        journeyWhale.style.left = pct + "%";
+
+        const curWord = st.words[wordIdx];
+        wordText.textContent = curWord;
+        if (curWord.length >= 16) {
+          whaleWrap.classList.add("compact");
+          wordBubble.classList.add("wide");
+          wordBubble.style.width = "168px";
+          wordBubble.style.height = "144px";
+          wordBubble.style.padding = "12px 16px";
+          wordText.style.fontSize = "17px";
+        } else if (curWord.length >= 9) {
+          whaleWrap.classList.add("compact");
+          wordBubble.classList.add("wide");
+          wordBubble.style.width = "148px";
+          wordBubble.style.height = "136px";
+          wordBubble.style.padding = "10px 14px";
+          wordText.style.fontSize = "20px";
+        } else if (curWord.length >= 5) {
+          whaleWrap.classList.remove("compact");
+          wordBubble.classList.remove("wide");
+          wordBubble.style.width = "132px";
+          wordBubble.style.height = "132px";
+          wordBubble.style.padding = "";
+          wordText.style.fontSize = "24px";
+        } else {
+          whaleWrap.classList.remove("compact");
+          wordBubble.classList.remove("wide");
+          wordBubble.style.width = "";
+          wordBubble.style.height = "";
+          wordBubble.style.padding = "";
+          wordText.style.fontSize = "34px";
+        }
+
+        if (animateBubble) {
+          wordBubble.classList.remove("entering");
+          void wordBubble.offsetWidth;
+          wordBubble.classList.add("entering");
+        }
+        resetWordTimer();
+      }
+
+      stageTabs.addEventListener("click", (e) => {
+        if (busy) return;
+        const btn = e.target.closest("[data-stage]");
+        if (!btn) return;
+        stageIdx = Number(btn.dataset.stage);
+        wordIdx = 0;
+        render(true);
+      });
+
+      retryBtn.addEventListener("click", () => {
+        if (busy) return;
+        registerFailure("");
+      });
+
+      prevBtn.addEventListener("click", () => {
+        if (busy) return;
+        ttsOfferBox.classList.remove("show");
+        if (wordIdx > 0) {
+          wordIdx -= 1;
+          render(true);
+        } else if (stageIdx > 0) {
+          stageIdx -= 1;
+          wordIdx = STAGES[stageIdx].words.length - 1;
+          render(true);
+        }
+        if (wantListening) {
+          minResultIndex = lastEventResultLen;
+          updateMicUI("listening", "듣고 있어요! 물방울 글자를 말해 보세요", "말씀하세요...");
+        }
+      });
+
+      skipBtn.addEventListener("click", () => {
+        if (busy) return;
+        ttsOfferBox.classList.remove("show");
+        const st = STAGES[stageIdx];
+        if (wordIdx + 1 >= st.words.length) {
+          showCheerModal(st);
+        } else {
+          wordIdx += 1;
+          render(true);
+          if (wantListening) {
+            minResultIndex = lastEventResultLen;
+            updateMicUI("listening", "듣고 있어요! 물방울 글자를 말해 보세요", "말씀하세요...");
+          }
+        }
+      });
+
+      function eatWord(fromMic, evalResult) {
+        if (busy) return;
+        busy = true;
+        ttsOfferBox.classList.remove("show");
+
+        const elapsedSec = (Date.now() - wordStartMs) / 1000;
+        const bonus = calcTimeBonus(elapsedSec);
+        const st = STAGES[stageIdx];
+        const eatenWord = st.words[wordIdx];
+        const totalGain = st.points + bonus;
+        setMouth(true);
+        whaleWrap.classList.add("lunging");
+
+        let animDone = false;
+        let ttsDone = fromMic;
+        let advanced = false;
+
+        function tryAdvance() {
+          if (advanced || !animDone || !ttsDone) return;
+          advanced = true;
+          if (wordIdx + 1 >= st.words.length) {
+            showCheerModal(st);
+          } else {
+            wordIdx += 1;
+            render(true);
+            minResultIndex = lastEventResultLen;
+            busy = false;
+            if (wantListening) {
+              if (isListening) {
+                updateMicUI("listening", "듣고 있어요! 물방울 글자를 말해 보세요", "말씀하세요...");
+              } else {
+                setTimeout(() => {
+                  if (wantListening && !busy && !isListening) startListening();
+                }, 120);
+              }
+            } else {
+              updateMicUI("idle", "마이크 버튼을 누르고 또렷하게 말해 보세요", "대기 중...", null);
+            }
+          }
+        }
+
+        setTimeout(() => {
+          playPopSound();
+          if (!fromMic) {
+            speakWord(eatenWord, 0.9, () => {
+              ttsDone = true;
+              tryAdvance();
+            });
+            renderStars(5, 100, "직접 확인 통과 · ★ 5/5");
+          }
+          wordBubble.classList.add("popped");
+          const starBadge = evalResult ? ` ${"★".repeat(evalResult.stars)}` : "";
+          popScore.textContent = (bonus > 0 ? `+${st.points} ⚡+${bonus}!` : `+${st.points}!`) + starBadge;
+          popScore.classList.remove("show");
+          void popScore.offsetWidth;
+          popScore.classList.add("show");
+
+          score += totalGain;
+          if (score > best) {
+            best = score;
+            localStorage.setItem("whale_mic_best", String(best));
+          }
+          localStorage.setItem("whale_mic_score", String(score));
+          scorePill.textContent = "점수 " + score;
+          bestPill.textContent = "최고 " + best;
+
+          whaleWrap.classList.add("happy");
+          setMouth(false);
+        }, 320);
+
+        setTimeout(() => {
+          whaleWrap.classList.remove("lunging", "happy");
+          wordBubble.classList.remove("popped");
+          animDone = true;
+          tryAdvance();
+        }, 1250);
+      }
+
+      render(false);
+    })();
+  </script>
+</body>
+</html>
